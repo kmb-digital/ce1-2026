@@ -46,7 +46,8 @@ Kolum lain boleh dibiarkan kosong. Staf lain lebih mudah ditambah dari halaman A
 | Peranan | Boleh lihat | Boleh buat |
 |---|---|---|
 | GURU | Laporan sendiri | Isi borang penilaian, padam penilaian sendiri semasa borang dibuka |
-| KJ | Semua laporan dalam jabatannya | Sama seperti guru, ditambah PDF dan Excel jabatan |
+| KU | Semua laporan pensyarah dalam unitnya (kolum Unit dalam STAF) | Sama seperti guru, ditambah Status Penilaian dan laporan unit |
+| KJ | Semua laporan dalam jabatannya | Sama seperti guru, ditambah Status Penilaian, PDF dan Excel jabatan |
 | ADMIN | Semua | Import Excel, urus staf, reset kata laluan, buka/tutup borang, padam rekod |
 
 ## Bila ada Excel baharu dari MS Forms

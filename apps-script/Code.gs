@@ -27,7 +27,7 @@ const SUBJEK_LALAI = [
 ];
 
 const COLS = {
-  STAF: ['emel', 'nama', 'jabatan', 'no_gaji', 'peranan', 'subjek', 'nama_lain', 'aktif', 'salt', 'hash', 'mesti_tukar'],
+  STAF: ['emel', 'nama', 'jabatan', 'no_gaji', 'peranan', 'subjek', 'nama_lain', 'aktif', 'salt', 'hash', 'mesti_tukar', 'unit'],
   PENILAIAN: ['id', 'sesi', 'ce', 'masa', 'sumber', 'jabatan', 'pensyarah', 'kelas']
     .concat(Array.from({ length: N_ITEM }, (_, i) => 's' + (i + 1)))
     .concat(['amalan', 'penambahbaikan', 'penilai', 'jawatan_penilai', 'emel_penilai', 'ref', 'subjek']),
@@ -167,19 +167,23 @@ function me_(user) {
   const canon = canonMap_(staf);
   const all = readEvals_().map(e => { e.pensyarah = canon[e.pensyarah] || e.pensyarah; return e; });
   const role = user.peranan;
+  // Peranan: ADMIN = semua; KJ = semua dalam jabatannya; KU = semua dalam unitnya; GURU = diri sendiri
+  const jabOf = {}, unitOf = {};
+  staf.forEach(s => { jabOf[s.nama] = s.jabatan; unitOf[s.nama] = s.unit; });
   const visible = all.filter(e =>
     role === 'ADMIN' ||
     e.pensyarah === user.nama ||
-    (role === 'KJ' && e.jabatan === user.jabatan));
+    (role === 'KJ' && (jabOf[e.pensyarah] || e.jabatan) === user.jabatan) ||
+    (role === 'KU' && !!user.unit && unitOf[e.pensyarah] === user.unit));
   const given = all.filter(e => e.emel_penilai === user.emel && e.sumber === 'SISTEM');
   const subj = {};
   staf.forEach(s => { if (s.subjek) subj[s.nama] = s.subjek; });
   const clean = e => { const o = Object.assign({}, e); if (role !== 'ADMIN') delete o.emel_penilai; return o; };
   return {
     ok: true,
-    user: { emel: user.emel, nama: user.nama, jabatan: user.jabatan, peranan: role, mustChange: !user.hash || user.mesti_tukar },
+    user: { emel: user.emel, nama: user.nama, jabatan: user.jabatan, unit: user.unit, peranan: role, mustChange: !user.hash || user.mesti_tukar },
     cfg: cfg,
-    staf: staf.map(s => ({ nama: s.nama, jabatan: s.jabatan })),
+    staf: staf.map(s => ({ nama: s.nama, jabatan: s.jabatan, unit: s.unit })),
     subj: subj,
     evals: visible.map(clean),
     given: given.map(clean)
@@ -277,6 +281,7 @@ function importRows_(user, req) {
 function saveStaf_(admin, rows) {
   return withLock_(() => {
     const sh = sheet_('STAF');
+    header_(sh, 'STAF');
     const vals = sh.getDataRange().getValues();
     const h = vals[0];
     const byEmel = {};
@@ -285,7 +290,7 @@ function saveStaf_(admin, rows) {
       byEmel[String(vals[r][h.indexOf('emel')]).toLowerCase()] = r;
       byNama[norm_(vals[r][h.indexOf('nama')]).toUpperCase()] = r;
     }
-    const editable = ['emel', 'nama', 'jabatan', 'no_gaji', 'peranan', 'subjek', 'nama_lain', 'aktif'];
+    const editable = ['emel', 'nama', 'jabatan', 'no_gaji', 'peranan', 'subjek', 'nama_lain', 'aktif', 'unit'];
     const out = vals.slice();
     const delIdx = {};
     (rows || []).forEach(x => {
@@ -296,8 +301,8 @@ function saveStaf_(admin, rows) {
       }
       const o = {
         emel: String(x.emel || '').trim().toLowerCase(), nama: norm_(x.nama).toUpperCase(), jabatan: norm_(x.jabatan).toUpperCase(),
-        no_gaji: String(x.no_gaji || '').trim(), peranan: ['ADMIN', 'KJ', 'GURU'].indexOf(String(x.peranan).toUpperCase()) >= 0 ? String(x.peranan).toUpperCase() : 'GURU',
-        subjek: norm_(x.subjek).toUpperCase(), nama_lain: String(x.nama_lain || '').toUpperCase(), aktif: x.aktif === false || x.aktif === 'TIDAK' ? 'TIDAK' : 'YA'
+        no_gaji: String(x.no_gaji || '').trim(), peranan: ['ADMIN', 'KJ', 'KU', 'GURU'].indexOf(String(x.peranan).toUpperCase()) >= 0 ? String(x.peranan).toUpperCase() : 'GURU',
+        subjek: norm_(x.subjek).toUpperCase(), unit: norm_(x.unit).toUpperCase(), nama_lain: String(x.nama_lain || '').toUpperCase(), aktif: x.aktif === false || x.aktif === 'TIDAK' ? 'TIDAK' : 'YA'
       };
       if (!o.nama) return;
       let r = (x._emelAsal && byEmel[String(x._emelAsal).toLowerCase()]) || (o.emel && byEmel[o.emel]) || (x._namaAsal && byNama[norm_(x._namaAsal).toUpperCase()]) || byNama[o.nama];
@@ -360,7 +365,7 @@ function readStaf_() {
   return readTable_('STAF').map(s => ({
     emel: String(s.emel || '').trim().toLowerCase(), nama: norm_(s.nama).toUpperCase(), jabatan: norm_(s.jabatan).toUpperCase(),
     no_gaji: String(s.no_gaji == null ? '' : s.no_gaji).trim(), peranan: String(s.peranan || 'GURU').toUpperCase().trim() || 'GURU',
-    subjek: norm_(s.subjek).toUpperCase(), nama_lain: String(s.nama_lain || ''), aktif: s.aktif === '' ? true : yes_(s.aktif),
+    subjek: norm_(s.subjek).toUpperCase(), unit: norm_(s.unit).toUpperCase(), nama_lain: String(s.nama_lain || ''), aktif: s.aktif === '' ? true : yes_(s.aktif),
     salt: String(s.salt || ''), hash: String(s.hash || ''), mesti_tukar: s.mesti_tukar === '' ? true : yes_(s.mesti_tukar)
   })).filter(s => s.nama);
 }

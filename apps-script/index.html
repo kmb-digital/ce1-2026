@@ -160,6 +160,12 @@ table{border-collapse:collapse;width:100%}
 .empty{color:var(--mute);padding:30px;text-align:center}
 .emptyCard{text-align:center;padding:40px 20px}.emptyCard svg{color:var(--line2);margin-bottom:10px}
 /* borang */
+.locked{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px dashed var(--line2);border-radius:10px;background:var(--soft);color:var(--ink);font-weight:700;font-size:15px;min-height:46px}
+.locked svg{color:var(--mute);flex:none}
+.flt{display:flex;flex-wrap:wrap;gap:6px}
+.flt button{min-height:36px;padding:6px 12px;font-size:13px;border-radius:99px}
+.flt button[aria-pressed=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.pen{font-size:13px;line-height:1.35}.pen small{color:var(--mute)}
 .fhead{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:4px 16px}
 .aspH{background:var(--navy);color:#fff;padding:11px 16px;border-radius:12px 12px 0 0;font-weight:700;margin-top:16px;display:flex;justify-content:space-between;gap:10px}
 .aspH small{color:#AFC0DD;font-weight:600}
@@ -177,7 +183,7 @@ table{border-collapse:collapse;width:100%}
 .prog{display:flex;align-items:center;gap:10px;font-weight:700;font-size:14px}
 .prog i{display:block;width:120px;height:8px;border-radius:4px;background:var(--line);overflow:hidden}.prog i::after{content:"";display:block;height:100%;width:var(--w);background:var(--ok)}
 .done{background:#E4F4EE;border:1px solid #BFE3D5;color:#1d5f4c;border-radius:12px;padding:14px 18px;margin-bottom:16px}
-.stf{min-width:1320px}.stf input,.stf select{font-size:14px;padding:6px 8px;width:100%;border-radius:8px}
+.stf{min-width:1480px}.stf input,.stf select{font-size:14px;padding:6px 8px;width:100%;border-radius:8px}
 .stf td{padding:4px}.stf th{font-size:12px;text-align:left;color:var(--mute);padding:4px}.stf select{min-width:96px}
 .scroll{overflow-x:auto}
 .toggle{display:flex;gap:8px;align-items:center;font-weight:700}
@@ -261,6 +267,8 @@ table{border-collapse:collapse;width:100%}
 
     <section class="view" id="v-buat" hidden></section>
 
+    <section class="view" id="v-status" hidden></section>
+
     <section class="view" id="v-ringkasan" hidden></section>
 
     <section class="view" id="v-jabatan" hidden>
@@ -313,14 +321,14 @@ table{border-collapse:collapse;width:100%}
       </div>
       <div class="card">
         <h3>Senarai staf &amp; akaun</h3>
-        <p class="note" style="margin:0 0 12px">Kata laluan pertama = nombor gaji. Peranan: <b>GURU</b> (laporan sendiri), <b>KJ</b> (semua dalam jabatan), <b>ADMIN</b> (semua). "Nama lain" untuk ejaan berbeza dalam Excel lama, pisahkan dengan <b>;</b>.</p>
+        <p class="note" style="margin:0 0 12px">Kata laluan pertama = nombor gaji. Peranan: <b>GURU</b> (laporan sendiri), <b>KU</b> (semua dalam unit), <b>KJ</b> (semua dalam jabatan), <b>ADMIN</b> (semua). "Nama lain" untuk ejaan berbeza dalam Excel lama, pisahkan dengan <b>;</b>.</p>
         <div class="bar2">
           <input id="sQ" placeholder="Cari staf">
           <button id="sAdd">Tambah staf</button>
           <button id="sSeed">Tambah nama dari data penilaian</button>
           <button class="pri" id="sSave">Simpan senarai staf</button>
         </div>
-        <div class="scroll"><table class="stf"><thead><tr><th>Emel MARA</th><th>Nama penuh</th><th>Jabatan</th><th>No. gaji</th><th>Peranan</th><th>Subjek</th><th>Nama lain</th><th>Aktif</th><th></th></tr></thead><tbody id="sBody"></tbody></table></div>
+        <div class="scroll"><table class="stf"><thead><tr><th>Emel MARA</th><th>Nama penuh</th><th>Jabatan</th><th>Unit</th><th>No. gaji</th><th>Peranan</th><th>Subjek</th><th>Nama lain</th><th>Aktif</th><th></th></tr></thead><tbody id="sBody"></tbody></table></div>
       </div>
     </section>
     </div>
@@ -404,16 +412,19 @@ async function boot(){
   busyOn(true);
   try{
     const r=await api("me");if(!r.ok){toast(r.error);return}
-    ME=r.user;CFG=r.cfg;STAF=r.staf;SUBJ=r.subj;ALL=prep(r.evals);GIVEN=prep(r.given);
+    if(!ME||ME.emel!==r.user.emel)stF={jab:"",unit:"",st:"",q:""};ME=r.user;CFG=r.cfg;STAF=r.staf;SUBJ=r.subj;ALL=prep(r.evals);GIVEN=prep(r.given);
     if(ME.mustChange){openPass(true);return}
     const keys=[...new Set(ALL.map(e=>e.key))];const cfgKey=CFG.sesi+" "+CFG.ce;
     if(!keys.includes(SEL))SEL=keys.includes(cfgKey)?cfgKey:(keys.sort().pop()||cfgKey);
-    $("#who").innerHTML=`<span class="l">Log masuk sebagai</span><span class="n">${esc(ME.nama)}</span><span class="r">${esc(ME.jabatan)} · ${esc({ADMIN:"Admin",KJ:"Ketua Jabatan",GURU:"Guru"}[ME.peranan]||ME.peranan)}</span><div class="row"><button id="bPass" class="ghost" aria-label="Tukar kata laluan"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 21 2M16 7l3 3M18 5l3 3"/></svg><span>Tukar kata laluan</span></button><button id="bOut">Log keluar</button></div>`;
+    $("#who").innerHTML=`<span class="l">Log masuk sebagai</span><span class="n">${esc(ME.nama)}</span><span class="r">${esc(ME.jabatan)} · ${esc((ROLE[ME.peranan]||ME.peranan)+(ME.peranan==="KU"&&ME.unit?" · "+ME.unit:""))}</span><div class="row"><button id="bPass" class="ghost" aria-label="Tukar kata laluan"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 21 2M16 7l3 3M18 5l3 3"/></svg><span>Tukar kata laluan</span></button><button id="bOut">Log keluar</button></div>`;
     $("#bPass").onclick=()=>openPass(false);$("#bOut").onclick=()=>logout(false);
     show("#app");buildTabs();renderAll();
   }catch(err){toast(err.message)}finally{busyOn(false)}
 }
-const isLead=()=>ME&&(ME.peranan==="ADMIN"||ME.peranan==="KJ");
+const isLead=()=>ME&&["ADMIN","KJ","KU"].includes(ME.peranan);
+const ROLE={ADMIN:"Admin",KJ:"Ketua Jabatan",KU:"Ketua Unit",GURU:"Guru"};
+const scopeStaf=()=>isAdmin()?STAF:ME.peranan==="KJ"?STAF.filter(s=>s.jabatan===ME.jabatan):ME.peranan==="KU"?STAF.filter(s=>s.unit&&s.unit===ME.unit):[];
+const scopeTxt=()=>isAdmin()?"semua jabatan":ME.peranan==="KJ"?"Jabatan "+ME.jabatan:"Unit "+(ME.unit||"(belum ditetapkan)");
 const isAdmin=()=>ME&&ME.peranan==="ADMIN";
 const EV=()=>ALL.filter(e=>e.key===SEL);
 const subjOf=e=>(e&&e.subjek)||SUBJ[e&&e.pensyarah]||"";
@@ -426,11 +437,11 @@ const jabEvs=j=>EV().filter(e=>e.jabatan===j).sort((a,b)=>a.pensyarah.localeComp
 const sesiTxt=()=>SEL.split(" ").slice(0,-1).join(" ")||SEL;
 const ceTxt=()=>SEL.split(" ").pop();
 
-const IC={saya:'<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',nilai:'<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',buat:'<path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/>',ringkasan:'<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>',jabatan:'<path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/>',individu:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',admin:'<circle cx="12" cy="12" r="3"/><path d="M12 1v3M12 20v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M1 12h3M20 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'};
+const IC={status:'<path d="M9 11l2 2 4-4"/><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 17h8"/>',saya:'<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',nilai:'<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',buat:'<path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/>',ringkasan:'<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>',jabatan:'<path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/>',individu:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',admin:'<circle cx="12" cy="12" r="3"/><path d="M12 1v3M12 20v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M1 12h3M20 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'};
 let TABS=[];
 function buildTabs(){
   TABS=[["saya","Laporan Saya","Saya"],["nilai","Nilai Pensyarah","Saya"],["buat","Penilaian Saya Buat","Saya"]];
-  if(isLead())TABS.push(["ringkasan","Ringkasan","Analisa"],["jabatan","Laporan Jabatan","Analisa"],["individu","Laporan Individu","Analisa"]);
+  if(isLead())TABS.push(["status","Status Penilaian","Analisa"],["ringkasan","Ringkasan","Analisa"],["jabatan","Laporan Jabatan","Analisa"],["individu","Laporan Individu","Analisa"]);
   if(isAdmin())TABS.push(["admin","Pentadbiran","Admin"]);
   const want=store.get("ppTab","saya");const tab=TABS.find(t=>t[0]===want)?want:"saya";
   let g="";const groups=TABS.some(x=>x[2]!=="Saya");
@@ -455,7 +466,7 @@ function renderAll(){
   if(isLead()){
     const js=jabs();const keepJ=$("#jSel").value;$("#jSel").innerHTML=js.map(j=>`<option>${esc(j)}</option>`).join("");if(js.includes(keepJ))$("#jSel").value=keepJ;
     const keepI=$("#iJab").value;$("#iJab").innerHTML=(js.length>1?`<option value="">Semua jabatan</option>`:"")+js.map(j=>`<option>${esc(j)}</option>`).join("");if(js.includes(keepI))$("#iJab").value=keepI;
-    renderSum();renderJab();renderList();
+    renderStatus();renderSum();renderJab();renderList();
   }
   if(isAdmin()){$("#cSesi").value=CFG.sesi||"";$("#cCe").value=CFG.ce||"";$("#cBuka").checked=!!CFG.buka;$("#cSubj").value=subjList().join("\n")}
 }
@@ -488,8 +499,9 @@ function renderNilai(){
     <label class="fld">Nama pensyarah dinilai<select id="nNama"><option value="">— pilih jabatan dahulu —</option></select></label>
     <label class="fld">Subjek<select id="nSub">${subjOpts("","— pilih —")}</select></label>
     <label class="fld">Kelas<input id="nKelas" list="kelasL" placeholder="cth. S25A" autocomplete="off"><datalist id="kelasL">${kelas.map(k=>`<option value="${esc(k)}">`).join("")}</datalist></label>
+    <div class="fld">Nama penilai<div class="locked" title="Dikunci kepada akaun yang log masuk"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>${esc(ME.nama)}</span></div></div>
     <label class="fld">Jawatan anda (penilai)<select id="nJaw"><option value="">— pilih —</option>${JAWATAN.map(j=>`<option>${esc(j)}</option>`).join("")}</select></label>
-  </div><p class="note">Penilai: <b>${esc(ME.nama)}</b>. Skala 1 (paling rendah) hingga 5 (paling tinggi).</p></div>
+  </div><p class="note">Nama penilai dikunci kepada akaun anda dan anda tidak boleh menilai diri sendiri. Skala 1 (paling rendah) hingga 5 (paling tinggi).</p></div>
   ${ASPEK.map(a=>`<div class="aspH"><span>${esc(a[0])}</span><small>Kriteria ${a[1]+1}–${a[2]}</small></div><div class="items">${ITEMS.slice(a[1],a[2]).map((t,k)=>{const i=a[1]+k;return `<div class="it" id="it${i}"><span>${i+1}</span><span>${esc(t)}</span><div class="rate" role="radiogroup" aria-label="Kriteria ${i+1}">${[1,2,3,4,5].map(v=>`<label><input type="radio" name="s${i}" value="${v}"><span>${v}</span></label>`).join("")}</div></div>`}).join("")}</div>`).join("")}
   <div class="card" style="margin-top:18px"><label class="fld">Amalan terbaik di dalam kelas / pengajaran<textarea id="nAm" rows="3"></textarea></label><label class="fld" style="margin:0">Aspek yang memerlukan penambahbaikan<textarea id="nPb" rows="3"></textarea></label></div>
   <div class="sticky"><button class="red" id="nGo">Hantar penilaian</button><span class="prog" id="nProg"></span><button type="button" id="nReset">Kosongkan borang</button></div>
@@ -534,6 +546,65 @@ function renderBuat(){
     busyOn(true);try{const r=await api("deleteOwn",{id:b.dataset.del});if(!r.ok)toast(r.error);else{toast("Rekod dipadam");await boot()}}catch(err){toast(err.message)}finally{busyOn(false)}};
 }
 
+/* ======== STATUS PENILAIAN ======== */
+let stF={jab:"",unit:"",st:"",q:""};
+function statusRows(){
+  const map={};
+  scopeStaf().forEach(s=>map[s.nama]={nama:s.nama,jab:s.jabatan,unit:s.unit||"",evs:[]});
+  lect().forEach(l=>{if(!map[l.nama]){if(!isAdmin())return;map[l.nama]={nama:l.nama,jab:l.jab,unit:"",evs:[],luar:true}}map[l.nama].evs=l.evs});
+  return Object.values(map).map(r=>(r.n=r.evs.length,r.st=r.n>=2?"lengkap":r.n===1?"satu":"belum",r)).sort((a,b)=>a.jab.localeCompare(b.jab)||a.nama.localeCompare(b.nama));
+}
+const ST={belum:["Belum dinilai","p0"],satu:["1 penilai","p1"],lengkap:["Lengkap","p2"]};
+function renderStatus(){
+  const all=statusRows();
+  const rows=all.filter(r=>(!stF.jab||r.jab===stF.jab)&&(!stF.unit||r.unit===stF.unit)&&(!stF.st||r.st===stF.st)&&(!stF.q||r.nama.includes(stF.q)));
+  const c=k=>all.filter(r=>r.st===k).length;
+  const jl=[...new Set(all.map(r=>r.jab))].filter(Boolean).sort(),ul=[...new Set(all.filter(r=>!stF.jab||r.jab===stF.jab).map(r=>r.unit))].filter(Boolean).sort();
+  $("#v-status").innerHTML=`
+  <div class="kpis">
+    <div class="kpi hero"><span>Pensyarah · ${esc(scopeTxt())}</span><b>${all.length}</b><small>${esc(SEL)}</small></div>
+    <div class="kpi"><span>Lengkap 2 penilai</span><b style="color:var(--ok)">${c("lengkap")}</b><small>${all.length?Math.round(c("lengkap")/all.length*100):0}% siap</small></div>
+    <div class="kpi"><span>Baru 1 penilai</span><b style="color:var(--amberInk)">${c("satu")}</b><small>perlu penilai kedua</small></div>
+    <div class="kpi"><span>Belum dinilai</span><b style="color:var(--terra)">${c("belum")}</b><small>tiada penilaian lagi</small></div>
+  </div>
+  <div class="card">
+    <div class="bar2" style="justify-content:space-between">
+      <div class="flt" id="stSt">${[["","Semua"],["belum","Belum dinilai"],["satu","1 penilai"],["lengkap","Lengkap"]].map(x=>`<button data-st="${x[0]}" aria-pressed="${stF.st===x[0]}">${x[1]} (${x[0]?c(x[0]):all.length})</button>`).join("")}</div>
+      <div class="bar2" style="margin:0">
+        ${jl.length>1?`<label>Jabatan<select id="stJab"><option value="">Semua</option>${jl.map(j=>`<option ${j===stF.jab?"selected":""}>${esc(j)}</option>`).join("")}</select></label>`:""}
+        ${ul.length?`<label>Unit<select id="stUnit"><option value="">Semua</option>${ul.map(u=>`<option ${u===stF.unit?"selected":""}>${esc(u)}</option>`).join("")}</select></label>`:""}
+        <label>Cari<input id="stQ" value="${esc(stF.q)}" placeholder="Nama"></label>
+        <button id="stCopy">Salin senarai belum lengkap</button>
+        <button class="pri" id="stXls">Excel</button>
+      </div>
+    </div>
+    <div class="scroll"><table class="tbl"><thead><tr><th class="num">No.</th><th>Nama pensyarah</th><th>Jabatan</th><th>Unit</th><th>Penilai</th><th>Status</th></tr></thead><tbody>
+    ${rows.length?rows.map((r,i)=>`<tr><td class="num">${i+1}</td><td><b>${esc(r.nama)}</b>${r.luar?`<br><small style="color:var(--mute)">tiada dalam senarai staf</small>`:""}</td><td>${esc(r.jab)}</td><td>${esc(r.unit||"—")}</td><td class="pen">${r.evs.length?r.evs.map(e=>`${e.p}. ${esc(e.penilai)}<br><small>${esc(e.jawatan)}${e.kelas?" · "+esc(e.kelas):""}</small>`).join("<br>"):`<small>—</small>`}</td><td><span class="pill ${ST[r.st][1]}">${ST[r.st][0]}</span></td></tr>`).join(""):`<tr><td colspan="6" class="empty">Tiada padanan.</td></tr>`}
+    </tbody></table></div>
+    ${!all.length?`<p class="note">Tiada staf dalam skop anda. ${ME.peranan==="KU"?"Pastikan admin telah menetapkan Unit anda dan Unit pensyarah dalam senarai staf.":"Admin perlu tambah staf dalam Pentadbiran."}</p>`:""}
+  </div>`;
+}
+$("#v-status").addEventListener("click",async e=>{
+  const f=e.target.closest("button[data-st]");if(f){stF.st=f.dataset.st;renderStatus();return}
+  if(e.target.closest("#stCopy")){
+    const rows=statusRows().filter(r=>r.st!=="lengkap"&&(!stF.jab||r.jab===stF.jab)&&(!stF.unit||r.unit===stF.unit));
+    const blk=(k,t)=>{const L=rows.filter(r=>r.st===k);return L.length?`*${t} (${L.length})*\n`+L.map((r,i)=>`${i+1}. ${r.nama}${stF.jab?"":" – "+r.jab}`).join("\n"):""};
+    const txt=[`*Status Penilaian Pensyarah ${SEL}*`+(stF.jab?` · ${stF.jab}`:"")+(stF.unit?` · ${stF.unit}`:""),blk("belum","Belum dinilai"),blk("satu","Baru 1 penilai")].filter(Boolean).join("\n\n");
+    try{await navigator.clipboard.writeText(txt);toast("Senarai disalin — tampal di WhatsApp")}
+    catch(err){const t=document.createElement("textarea");t.value=txt;document.body.appendChild(t);t.select();try{document.execCommand("copy");toast("Senarai disalin")}catch(x){toast("Tidak dapat menyalin")}t.remove()}
+    return}
+  if(e.target.closest("#stXls")){
+    const rows=statusRows().filter(r=>(!stF.jab||r.jab===stF.jab)&&(!stF.unit||r.unit===stF.unit)&&(!stF.st||r.st===stF.st));
+    const aoa=[["STATUS PENILAIAN PENSYARAH — "+SEL],["No.","NAMA PENSYARAH","JABATAN","UNIT","BIL. PENILAIAN","STATUS","PENILAI 1","PENILAI 2"]];
+    rows.forEach((r,i)=>aoa.push([i+1,r.nama,r.jab,r.unit,r.n,ST[r.st][0],r.evs[0]?r.evs[0].penilai:"",r.evs[1]?r.evs[1].penilai:""]));
+    const ws=XLSX.utils.aoa_to_sheet(aoa);ws["!cols"]=[{wch:5},{wch:38},{wch:14},{wch:22},{wch:10},{wch:14},{wch:34},{wch:34}];
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"STATUS");
+    saveFile(`Status_Penilaian_${tag()}.xlsx`,new Blob([XLSX.write(wb,{bookType:"xlsx",type:"array"})]));
+  }
+});
+$("#v-status").addEventListener("change",e=>{if(e.target.id==="stJab"){stF.jab=e.target.value;stF.unit="";renderStatus()}if(e.target.id==="stUnit"){stF.unit=e.target.value;renderStatus()}});
+$("#v-status").addEventListener("input",e=>{if(e.target.id==="stQ"){stF.q=up(e.target.value);clearTimeout(window._stq);window._stq=setTimeout(()=>{renderStatus();const q=$("#stQ");q.focus();q.setSelectionRange(q.value.length,q.value.length)},250)}});
+
 /* ======== RINGKASAN / JABATAN / INDIVIDU ======== */
 function renderSum(){
   const L=lect(),E=EV(),all=avg(E.map(e=>e.min)),two=L.filter(l=>l.evs.length>=2).length;
@@ -541,7 +612,7 @@ function renderSum(){
   const jrows=jabs().map(j=>{const ev=E.filter(e=>e.jabatan===j),ls=L.filter(l=>l.jab===j);return{j,n:ev.length,l:ls.length,two:ls.filter(l=>l.evs.length>=2).length,m:avg(ev.map(e=>e.min))}});
   const itm=ITEMS.map((t,i)=>({t,i,m:avg(E.map(e=>e.sk[i]))})).filter(x=>x.m!=null).sort((a,b)=>a.m-b.m).slice(0,5);
   const one=L.filter(l=>l.evs.length<2);
-  const scope=isAdmin()?STAF:STAF.filter(s=>s.jabatan===ME.jabatan);
+  const scope=scopeStaf();
   const none=scope.filter(s=>!L.find(l=>l.nama===s.nama));
   $("#v-ringkasan").innerHTML=E.length?`
   <div class="kpis">
@@ -721,12 +792,13 @@ function renderStaf(){
     <td><input data-k="emel" value="${esc(s.emel)}" type="email" style="min-width:190px"></td>
     <td><input data-k="nama" value="${esc(s.nama)}" style="min-width:230px"></td>
     <td><input data-k="jabatan" value="${esc(s.jabatan)}" list="jabL" style="min-width:120px"></td>
+    <td><input data-k="unit" value="${esc(s.unit||"")}" list="unitL" style="min-width:150px"></td>
     <td><input data-k="no_gaji" value="${esc(s.no_gaji)}" style="width:100px"></td>
-    <td><select data-k="peranan">${["GURU","KJ","ADMIN"].map(p=>`<option ${p===s.peranan?"selected":""}>${p}</option>`).join("")}</select></td>
+    <td><select data-k="peranan">${["GURU","KU","KJ","ADMIN"].map(p=>`<option ${p===s.peranan?"selected":""}>${p}</option>`).join("")}</select></td>
     <td><select data-k="subjek" style="min-width:200px">${subjOpts(s.subjek,"—")}</select></td>
     <td><input data-k="nama_lain" value="${esc(s.nama_lain)}" style="min-width:140px"></td>
     <td><input data-k="aktif" type="checkbox" ${s.aktif!==false?"checked":""} style="width:20px;height:20px"></td>
-    <td style="white-space:nowrap">${s._emelAsal?`<button type="button" data-reset="${i}" title="Set semula kata laluan kepada nombor gaji">Reset</button> `:""}<button type="button" class="danger" data-rm="${i}">Buang</button></td></tr>`).join("")+`<datalist id="jabL">${jl.map(j=>`<option value="${esc(j)}">`).join("")}</datalist>`;
+    <td style="white-space:nowrap">${s._emelAsal?`<button type="button" data-reset="${i}" title="Set semula kata laluan kepada nombor gaji">Reset</button> `:""}<button type="button" class="danger" data-rm="${i}">Buang</button></td></tr>`).join("")+`<datalist id="jabL">${jl.map(j=>`<option value="${esc(j)}">`).join("")}</datalist><datalist id="unitL">${[...new Set(staffRows.map(s=>s.unit).concat(["BUSINESS MANAGEMENT","DIGITAL SOCIETY","ECONOMICS","PENGAJIAN ISLAM"]))].filter(Boolean).sort().map(u=>`<option value="${esc(u)}">`).join("")}</datalist>`;
 }
 $("#sQ").oninput=renderStaf;
 $("#sBody").oninput=$("#sBody").onchange=e=>{const t=e.target,tr=t.closest("tr[data-i]");if(!tr||!t.dataset.k)return;const s=staffRows[+tr.dataset.i];s[t.dataset.k]=t.type==="checkbox"?t.checked:t.value};
@@ -736,12 +808,12 @@ $("#sBody").onclick=async e=>{
   if(rs){const s=staffRows[+rs.dataset.reset];if(rs.dataset.c!=="1"){rs.dataset.c="1";rs.textContent="Pasti?";return}
     busyOn(true);try{const r=await api("resetPass",{emel:s._emelAsal});toast(r.ok?"Kata laluan "+s.nama+" diset semula ke nombor gaji":r.error);rs.dataset.c="";rs.textContent="Reset"}catch(err){toast(err.message)}finally{busyOn(false)}}
 };
-$("#sAdd").onclick=()=>{staffRows.unshift({emel:"",nama:"",jabatan:"",no_gaji:"",peranan:"GURU",subjek:"",nama_lain:"",aktif:true});$("#sQ").value="";renderStaf();$("#sBody input").focus()};
+$("#sAdd").onclick=()=>{staffRows.unshift({emel:"",nama:"",jabatan:"",unit:"",no_gaji:"",peranan:"GURU",subjek:"",nama_lain:"",aktif:true});$("#sQ").value="";renderStaf();$("#sBody input").focus()};
 $("#sSeed").onclick=()=>{
   const have=new Set(staffRows.map(s=>up(s.nama)).concat(staffRows.flatMap(s=>String(s.nama_lain||"").split(";").map(up))));
   const add={};ALL.forEach(e=>{if(!have.has(e.pensyarah)&&!add[e.pensyarah])add[e.pensyarah]=e.jabatan});
   const n=Object.keys(add).length;
-  Object.entries(add).sort().forEach(([nama,jab])=>staffRows.push({emel:"",nama,jabatan:jab,no_gaji:"",peranan:"GURU",subjek:"",nama_lain:"",aktif:true}));
+  Object.entries(add).sort().forEach(([nama,jab])=>staffRows.push({emel:"",nama,jabatan:jab,unit:"",no_gaji:"",peranan:"GURU",subjek:"",nama_lain:"",aktif:true}));
   renderStaf();toast(n?`${n} nama ditambah — isi emel & no. gaji, kemudian Simpan`:"Semua nama dalam data sudah ada dalam senarai staf");
 };
 $("#sSave").onclick=async()=>{
