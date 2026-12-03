@@ -296,6 +296,9 @@ table{border-collapse:collapse;width:100%}
           <button class="pri" id="cSave">Simpan tetapan</button>
         </div>
         <p class="note">Penilaian baharu yang diisi dalam sistem akan direkod di bawah sesi dan CE ini.</p>
+        <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700">Senarai subjek (dropdown borang &amp; staf)</summary>
+          <p class="note">Satu subjek setiap baris, tanpa SL/HL. Tekan "Simpan tetapan" selepas mengubah.</p>
+          <textarea id="cSubj" rows="10" style="margin-top:8px;max-width:520px"></textarea></details>
       </div>
       <div class="card">
         <h3>Import Excel dari MS Forms</h3>
@@ -413,7 +416,9 @@ async function boot(){
 const isLead=()=>ME&&(ME.peranan==="ADMIN"||ME.peranan==="KJ");
 const isAdmin=()=>ME&&ME.peranan==="ADMIN";
 const EV=()=>ALL.filter(e=>e.key===SEL);
-const subjOf=n=>SUBJ[n]||"";
+const subjOf=e=>(e&&e.subjek)||SUBJ[e&&e.pensyarah]||"";
+const subjList=()=>(CFG.subjek&&CFG.subjek.length?CFG.subjek:[]);
+const subjOpts=(cur,blank)=>{const L=subjList().slice();if(cur&&!L.includes(cur))L.unshift(cur);return (blank?`<option value="">${blank}</option>`:"")+L.map(x=>`<option ${x===cur?"selected":""}>${esc(x)}</option>`).join("")};
 const lect=(evs=EV())=>{const by={};evs.forEach(e=>{const o=by[e.pensyarah]=by[e.pensyarah]||{nama:e.pensyarah,jab:e.jabatan,evs:[]};o.evs.push(e)});
   return Object.values(by).map(o=>(o.evs.sort((a,b)=>a.p-b.p),o.min=avg(o.evs.map(e=>e.min)),o)).sort((a,b)=>a.nama.localeCompare(b.nama))};
 const jabs=()=>[...new Set(EV().map(e=>e.jabatan))].sort();
@@ -452,7 +457,7 @@ function renderAll(){
     const keepI=$("#iJab").value;$("#iJab").innerHTML=(js.length>1?`<option value="">Semua jabatan</option>`:"")+js.map(j=>`<option>${esc(j)}</option>`).join("");if(js.includes(keepI))$("#iJab").value=keepI;
     renderSum();renderJab();renderList();
   }
-  if(isAdmin()){$("#cSesi").value=CFG.sesi||"";$("#cCe").value=CFG.ce||"";$("#cBuka").checked=!!CFG.buka}
+  if(isAdmin()){$("#cSesi").value=CFG.sesi||"";$("#cCe").value=CFG.ce||"";$("#cBuka").checked=!!CFG.buka;$("#cSubj").value=subjList().join("\n")}
 }
 
 /* ======== LAPORAN SAYA ======== */
@@ -481,6 +486,7 @@ function renderNilai(){
   <div class="fhead">
     <label class="fld">Jabatan pensyarah<select id="nJab"><option value="">— pilih —</option>${jl.map(j=>`<option>${esc(j)}</option>`).join("")}</select></label>
     <label class="fld">Nama pensyarah dinilai<select id="nNama"><option value="">— pilih jabatan dahulu —</option></select></label>
+    <label class="fld">Subjek<select id="nSub">${subjOpts("","— pilih —")}</select></label>
     <label class="fld">Kelas<input id="nKelas" list="kelasL" placeholder="cth. S25A" autocomplete="off"><datalist id="kelasL">${kelas.map(k=>`<option value="${esc(k)}">`).join("")}</datalist></label>
     <label class="fld">Jawatan anda (penilai)<select id="nJaw"><option value="">— pilih —</option>${JAWATAN.map(j=>`<option>${esc(j)}</option>`).join("")}</select></label>
   </div><p class="note">Penilai: <b>${esc(ME.nama)}</b>. Skala 1 (paling rendah) hingga 5 (paling tinggi).</p></div>
@@ -491,9 +497,10 @@ function renderNilai(){
   const f=$("#nf");
   const fillNama=()=>{const j=$("#nJab").value;$("#nNama").innerHTML=`<option value="">— pilih —</option>`+STAF.filter(s=>s.jabatan===j&&s.nama!==ME.nama).sort((a,b)=>a.nama.localeCompare(b.nama)).map(s=>`<option>${esc(s.nama)}</option>`).join("")};
   $("#nJab").onchange=()=>{fillNama();saveDraft()};
+  $("#nNama").addEventListener("change",()=>{const sj=SUBJ[$("#nNama").value];if(sj&&subjList().includes(sj))$("#nSub").value=sj});
   // pulihkan draf
   if(draft.jab){$("#nJab").value=draft.jab;fillNama();$("#nNama").value=draft.nama||""}
-  $("#nKelas").value=draft.kelas||"";$("#nJaw").value=draft.jaw||"";$("#nAm").value=draft.am||"";$("#nPb").value=draft.pb||"";
+  $("#nKelas").value=draft.kelas||"";if(draft.sub)$("#nSub").value=draft.sub;$("#nJaw").value=draft.jaw||"";$("#nAm").value=draft.am||"";$("#nPb").value=draft.pb||"";
   (draft.sk||[]).forEach((v,i)=>{if(v){const r=f.querySelector(`input[name=s${i}][value="${v}"]`);if(r)r.checked=true}});
   f.oninput=saveDraft;f.onchange=saveDraft;prog();
   $("#nReset").onclick=()=>{draft={};store.del("ppDraft");renderNilai()};
@@ -501,7 +508,7 @@ function renderNilai(){
     e.preventDefault();
     const d=collect();$$(".it.miss").forEach(x=>x.classList.remove("miss"));
     const miss=d.sk.map((v,i)=>v?null:i).filter(i=>i!=null);
-    if(!d.pensyarah||!d.kelas||!d.jawatan){toast("Sila pilih pensyarah, kelas dan jawatan anda.");$("#nJab").scrollIntoView({block:"center"});return}
+    if(!d.pensyarah||!d.subjek||!d.kelas||!d.jawatan){toast("Sila pilih pensyarah, subjek, kelas dan jawatan anda.");$("#nJab").scrollIntoView({block:"center"});return}
     if(miss.length){miss.forEach(i=>$("#it"+i).classList.add("miss"));$("#it"+miss[0]).scrollIntoView({block:"center"});toast(`${miss.length} kriteria belum diisi`);return}
     busyOn(true);
     try{const r=await api("submitEval",{data:d});if(!r.ok){toast(r.error);return}
@@ -512,10 +519,10 @@ function renderNilai(){
     }catch(err){toast(err.message)}finally{busyOn(false)}
   };
 }
-function collect(){const f=$("#nf");return{pensyarah:$("#nNama").value,kelas:up($("#nKelas").value),jawatan:$("#nJaw").value,amalan:$("#nAm").value,pb:$("#nPb").value,
+function collect(){const f=$("#nf");return{pensyarah:$("#nNama").value,subjek:$("#nSub").value,kelas:up($("#nKelas").value),jawatan:$("#nJaw").value,amalan:$("#nAm").value,pb:$("#nPb").value,
   sk:ITEMS.map((_,i)=>{const r=f.querySelector(`input[name=s${i}]:checked`);return r?+r.value:null})}}
 function prog(){const n=collect().sk.filter(Boolean).length;$("#nProg").innerHTML=`<i style="--w:${(n/30*100).toFixed(0)}%"></i>${n}/30 kriteria`}
-function saveDraft(){const d=collect();draft={jab:$("#nJab").value,nama:d.pensyarah,kelas:$("#nKelas").value,jaw:d.jawatan,am:d.amalan,pb:d.pb,sk:d.sk};store.set("ppDraft",draft);prog()}
+function saveDraft(){const d=collect();draft={jab:$("#nJab").value,nama:d.pensyarah,sub:d.subjek,kelas:$("#nKelas").value,jaw:d.jawatan,am:d.amalan,pb:d.pb,sk:d.sk};store.set("ppDraft",draft);prog()}
 
 /* ======== PENILAIAN SAYA BUAT ======== */
 function renderBuat(){
@@ -561,7 +568,7 @@ function renderJab(){
   <table class="dept"><thead><tr>${ASPEK.map(a=>`<th>${esc(a[0])}</th>`).join("")}</tr></thead><tbody><tr>${asp.map(x=>`<td class="sc">${f2(x)}</td>`).join("")}</tr></tbody></table>
   <p style="margin:12px 0 4px;font-weight:700">Purata skor mengikut pensyarah</p>
   <table class="dept"><thead><tr><th>No.</th><th>Nama pensyarah</th><th>Subjek</th><th>Kelas</th><th>Purata</th>${ASPEK.map(a=>`<th>${esc(a[0])}</th>`).join("")}<th>Amalan terbaik</th><th>Aspek perlu penambahbaikan</th><th>Penilai</th></tr></thead>
-  <tbody>${ev.map((e,i)=>`<tr><td class="sc">${i+1}</td><td>${esc(e.pensyarah)}<br><small>Penilai ${e.p}</small></td><td>${esc(subjOf(e.pensyarah))}</td><td>${esc(e.kelas)}</td><td class="sa">${f2(e.min)}</td>${e.asp.map(x=>`<td class="sc">${f2(x)}</td>`).join("")}<td>${esc(e.amalan)}</td><td>${esc(e.pb)}</td><td>${esc(e.penilai)}<br><small>${esc(e.jawatan)}</small></td></tr>`).join("")}</tbody></table>`;
+  <tbody>${ev.map((e,i)=>`<tr><td class="sc">${i+1}</td><td>${esc(e.pensyarah)}<br><small>Penilai ${e.p}</small></td><td>${esc(subjOf(e))}</td><td>${esc(e.kelas)}</td><td class="sa">${f2(e.min)}</td>${e.asp.map(x=>`<td class="sc">${f2(x)}</td>`).join("")}<td>${esc(e.amalan)}</td><td>${esc(e.pb)}</td><td>${esc(e.penilai)}<br><small>${esc(e.jawatan)}</small></td></tr>`).join("")}</tbody></table>`;
 }
 function renderList(){
   const q=up($("#q").value),j=$("#iJab").value;
@@ -584,7 +591,7 @@ function renderInd(){
 function indHTML(e){
   let no=0;
   return `<div class="rt">ANALISA PENILAIAN PENSYARAH</div>
-  ${infoRows([["SESI",e.sesi+(e.ce?" ("+e.ce+")":"")],["NAMA PENSYARAH",`${e.pensyarah} (PENILAI ${e.p})`],["SUBJEK",subjOf(e.pensyarah)||"—"],["KELAS",e.kelas],["NAMA PENILAI",e.penilai],["JAWATAN PENILAI",e.jawatan]])}
+  ${infoRows([["SESI",e.sesi+(e.ce?" ("+e.ce+")":"")],["NAMA PENSYARAH",`${e.pensyarah} (PENILAI ${e.p})`],["SUBJEK",subjOf(e)||"—"],["KELAS",e.kelas],["NAMA PENILAI",e.penilai],["JAWATAN PENILAI",e.jawatan]])}
   <table class="crit" style="margin-top:8px"><thead><tr><th style="width:30px"></th><th>KRITERIA</th><th class="sc">SKOR</th><th class="sa">SKOR ASPEK</th><th class="ia">Interpretasi Aspek</th></tr></thead><tbody>
   ${ASPEK.map((a,ai)=>{const it=ITEMS.slice(a[1],a[2]);return `<tr class="asp"><td colspan="5">ASPEK: ${esc(a[0])}</td></tr>`+it.map((t,k)=>{no++;const i=a[1]+k;return `<tr><td class="sc">${no}</td><td>${esc(t)}</td><td class="sc">${e.sk[i]??"–"}</td>${k===0?`<td class="sa" rowspan="${it.length}">${f2(e.asp[ai])}</td><td class="ia" rowspan="${it.length}">${esc(interp(e.asp[ai]))}</td>`:""}</tr>`}).join("")}).join("")}
   <tr><td colspan="3" style="text-align:right;font-weight:700">Min Skor Keseluruhan</td><td class="sa" colspan="2">${f2(e.min)}</td></tr>
@@ -600,7 +607,7 @@ function pdfInd(doc,e){
   doc.setFillColor(...BLUE);doc.rect(M,10,W-2*M,7,"F");doc.setTextColor(255);doc.setFont("helvetica","bold");doc.setFontSize(11);doc.text("ANALISA PENILAIAN PENSYARAH",W/2,15,{align:"center"});
   doc.autoTable({startY:19,margin:{left:M,right:M},theme:"grid",styles:{fontSize:8,cellPadding:.8,lineColor:255,lineWidth:.3,fillColor:PALE,textColor:20},
     columnStyles:{0:{fillColor:DBLUE,textColor:255,fontStyle:"bold",cellWidth:40}},
-    body:[["SESI",e.sesi+(e.ce?" ("+e.ce+")":"")],["NAMA PENSYARAH",`${e.pensyarah} (PENILAI ${e.p})`],["SUBJEK",subjOf(e.pensyarah)||"—"],["KELAS",e.kelas],["NAMA PENILAI",e.penilai],["JAWATAN PENILAI",e.jawatan]]});
+    body:[["SESI",e.sesi+(e.ce?" ("+e.ce+")":"")],["NAMA PENSYARAH",`${e.pensyarah} (PENILAI ${e.p})`],["SUBJEK",subjOf(e)||"—"],["KELAS",e.kelas],["NAMA PENILAI",e.penilai],["JAWATAN PENILAI",e.jawatan]]});
   const body=[];let no=0;
   ASPEK.forEach((a,ai)=>{const it=ITEMS.slice(a[1],a[2]);
     body.push([{content:"ASPEK: "+a[0],colSpan:5,styles:{fillColor:NAVY,textColor:255,fontStyle:"bold"}}]);
@@ -635,7 +642,7 @@ function pdfJab(doc,j){
     headStyles:{fillColor:DBLUE,textColor:255,fontSize:6.8,valign:"middle",halign:"center"},
     columnStyles:{0:{cellWidth:7,halign:"center"},1:{cellWidth:34},2:{cellWidth:18},3:{cellWidth:13},4:{cellWidth:13,halign:"center",fontStyle:"bold",fillColor:TINT},5:{cellWidth:11,halign:"center"},6:{cellWidth:12,halign:"center"},7:{cellWidth:11,halign:"center"},8:{cellWidth:12,halign:"center"},9:{cellWidth:11,halign:"center"},10:{cellWidth:11,halign:"center"},11:{cellWidth:11,halign:"center"},14:{cellWidth:28}},
     head:[["No.","NAMA PENSYARAH","SUBJEK","KELAS","PURATA","Rancangan Pengajaran","Penyampaian Dalam Kelas","Komunikasi","Kemahiran Interpersonal","Penilaian","Penampilan","Pengurusan Kelas","AMALAN TERBAIK","ASPEK PERLU PENAMBAHBAIKAN","PENILAI"]],
-    body:ev.map((e,i)=>[i+1,e.pensyarah+"\n(Penilai "+e.p+")",subjOf(e.pensyarah),e.kelas,f2(e.min),...e.asp.map(f2),e.amalan,e.pb,e.penilai+"\n"+e.jawatan]),
+    body:ev.map((e,i)=>[i+1,e.pensyarah+"\n(Penilai "+e.p+")",subjOf(e),e.kelas,f2(e.min),...e.asp.map(f2),e.amalan,e.pb,e.penilai+"\n"+e.jawatan]),
     didDrawPage:()=>{doc.setFontSize(7);doc.setTextColor(120);doc.text(`${j} · ${SEL} · halaman ${doc.internal.getNumberOfPages()}`,W-M,doc.internal.pageSize.getHeight()-5,{align:"right"})}});
 }
 function saveFile(name,blob){const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast("Memuat turun "+name)}
@@ -647,7 +654,7 @@ function xlsJabs(list){
   const wb=XLSX.utils.book_new();
   list.forEach(j=>{
     const rows=[["PURATA SKOR MENGIKUT ASPEK — JABATAN "+j+" — "+SEL],["No.","JABATAN","NAMA PENSYARAH","PENILAI KE-","SUBJEK","KELAS","PURATA SKOR KESELURUHAN",...ASPEK.map(a=>a[0]),"AMALAN TERBAIK DI DALAM KELAS / PENGAJARAN","ASPEK YANG MEMERLUKAN PENAMBAHBAIKAN","NAMA PENILAI","JAWATAN PENILAI"]];
-    jabEvs(j).forEach((e,i)=>rows.push([i+1,e.jabatan,e.pensyarah,e.p,subjOf(e.pensyarah),e.kelas,+e.min.toFixed(2),...e.asp.map(x=>x==null?"":+x.toFixed(2)),e.amalan,e.pb,e.penilai,e.jawatan]));
+    jabEvs(j).forEach((e,i)=>rows.push([i+1,e.jabatan,e.pensyarah,e.p,subjOf(e),e.kelas,+e.min.toFixed(2),...e.asp.map(x=>x==null?"":+x.toFixed(2)),e.amalan,e.pb,e.penilai,e.jawatan]));
     const ws=XLSX.utils.aoa_to_sheet(rows);ws["!cols"]=[{wch:5},{wch:14},{wch:36},{wch:9},{wch:16},{wch:12},{wch:11},...ASPEK.map(()=>({wch:11})),{wch:50},{wch:50},{wch:30},{wch:22}];
     XLSX.utils.book_append_sheet(wb,ws,(j+"_SUMMARY").slice(0,31));
   });
@@ -663,7 +670,7 @@ $("#iPdf").onclick=()=>{const l=lect().find(x=>x.nama===cur.name);if(l)saveFile(
 $("#iPdfJab").onclick=()=>{const j=$("#iJab").value;const list=lect().filter(l=>!j||l.jab===j).flatMap(l=>l.evs);if(list.length)saveFile(`Analisa_Individu_${fn(j||"SEMUA")}_${tag()}.pdf`,indDoc(list).output("blob"))};
 
 /* ======== ADMIN ======== */
-$("#cSave").onclick=async()=>{busyOn(true);try{const r=await api("setCfg",{cfg:{sesi:$("#cSesi").value,ce:$("#cCe").value,buka:$("#cBuka").checked}});if(!r.ok)toast(r.error);else{toast("Tetapan disimpan");await boot()}}catch(err){toast(err.message)}finally{busyOn(false)}};
+$("#cSave").onclick=async()=>{busyOn(true);try{const r=await api("setCfg",{cfg:{sesi:$("#cSesi").value,ce:$("#cCe").value,buka:$("#cBuka").checked,subjekList:$("#cSubj").value.split(/\n/).map(up).filter(Boolean)}});if(!r.ok)toast(r.error);else{toast("Tetapan disimpan");await boot()}}catch(err){toast(err.message)}finally{busyOn(false)}};
 
 function parseXlsx(wb){
   const ws=wb.Sheets[wb.SheetNames[0]];
@@ -716,7 +723,7 @@ function renderStaf(){
     <td><input data-k="jabatan" value="${esc(s.jabatan)}" list="jabL" style="min-width:120px"></td>
     <td><input data-k="no_gaji" value="${esc(s.no_gaji)}" style="width:100px"></td>
     <td><select data-k="peranan">${["GURU","KJ","ADMIN"].map(p=>`<option ${p===s.peranan?"selected":""}>${p}</option>`).join("")}</select></td>
-    <td><input data-k="subjek" value="${esc(s.subjek)}" style="min-width:130px"></td>
+    <td><select data-k="subjek" style="min-width:200px">${subjOpts(s.subjek,"—")}</select></td>
     <td><input data-k="nama_lain" value="${esc(s.nama_lain)}" style="min-width:140px"></td>
     <td><input data-k="aktif" type="checkbox" ${s.aktif!==false?"checked":""} style="width:20px;height:20px"></td>
     <td style="white-space:nowrap">${s._emelAsal?`<button type="button" data-reset="${i}" title="Set semula kata laluan kepada nombor gaji">Reset</button> `:""}<button type="button" class="danger" data-rm="${i}">Buang</button></td></tr>`).join("")+`<datalist id="jabL">${jl.map(j=>`<option value="${esc(j)}">`).join("")}</datalist>`;

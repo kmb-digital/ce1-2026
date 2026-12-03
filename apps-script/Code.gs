@@ -15,11 +15,22 @@ const FOLDER_NAME = 'Analisa Penilaian Pensyarah - Fail Excel';
 const N_ITEM = 30;
 const TOKEN_TTL = 21600; // 6 jam
 
+// Senarai subjek lalai (tanpa SL/HL). Admin boleh ubah di halaman Pentadbiran → Tetapan.
+const SUBJEK_LALAI = [
+  'BAHASA MELAYU', 'ENGLISH B', 'BIOLOGY', 'CHEMISTRY', 'PHYSICS',
+  'MATHEMATICS: ANALYSIS & APPROACHES', 'MATHEMATICS: APPLICATIONS & INTERPRETATION',
+  'ECONOMICS', 'BUSINESS MANAGEMENT', 'DIGITAL SOCIETY', 'ENVIRONMENTAL SYSTEMS & SOCIETIES',
+  'THEORY OF KNOWLEDGE', 'PENDIDIKAN ISLAM',
+  'ENGLISH I', 'MATHEMATICS I', 'ICT ESSENTIALS', 'BASIC THINKING SKILLS',
+  'STRUCTURE ALGORITHM & COMPUTER PROBLEM SOLVING', 'CHEMISTRY I', 'PHYSICS I',
+  'PENGHAYATAN ISLAM I', 'PENDIDIKAN MORAL I'
+];
+
 const COLS = {
   STAF: ['emel', 'nama', 'jabatan', 'no_gaji', 'peranan', 'subjek', 'nama_lain', 'aktif', 'salt', 'hash', 'mesti_tukar'],
   PENILAIAN: ['id', 'sesi', 'ce', 'masa', 'sumber', 'jabatan', 'pensyarah', 'kelas']
     .concat(Array.from({ length: N_ITEM }, (_, i) => 's' + (i + 1)))
-    .concat(['amalan', 'penambahbaikan', 'penilai', 'jawatan_penilai', 'emel_penilai', 'ref']),
+    .concat(['amalan', 'penambahbaikan', 'penilai', 'jawatan_penilai', 'emel_penilai', 'ref', 'subjek']),
   TETAPAN: ['kunci', 'nilai'],
   LOG: ['masa', 'emel', 'tindakan', 'butiran']
 };
@@ -33,7 +44,7 @@ function setup() {
     if (sh.getLastRow() === 0) {
       sh.getRange(1, 1, 1, COLS[name].length).setValues([COLS[name]]).setFontWeight('bold');
       sh.setFrozenRows(1);
-    }
+    } else header_(sh, name);
   });
   const t = book.getSheetByName('TETAPAN');
   if (t.getLastRow() < 2) {
@@ -187,10 +198,11 @@ function submitEval_(user, d) {
   const sk = (d.sk || []).map(Number);
   if (sk.length !== N_ITEM || sk.some(x => !(x >= 1 && x <= 5))) return { ok: false, error: 'Sila isi skor 1–5 untuk semua 30 kriteria.' };
   if (!norm_(d.kelas)) return { ok: false, error: 'Sila isi kelas.' };
+  if (!norm_(d.subjek)) return { ok: false, error: 'Sila pilih subjek.' };
   if (!norm_(d.jawatan)) return { ok: false, error: 'Sila pilih jawatan penilai.' };
   const row = {
     id: Utilities.getUuid(), sesi: cfg.sesi, ce: cfg.ce, masa: new Date().toISOString(), sumber: 'SISTEM',
-    jabatan: target.jabatan, pensyarah: target.nama, kelas: norm_(d.kelas).toUpperCase(),
+    jabatan: target.jabatan, pensyarah: target.nama, kelas: norm_(d.kelas).toUpperCase(), subjek: norm_(d.subjek).toUpperCase(),
     amalan: String(d.amalan || '').trim().slice(0, 3000), penambahbaikan: String(d.pb || '').trim().slice(0, 3000),
     penilai: user.nama, jawatan_penilai: norm_(d.jawatan).toUpperCase(), emel_penilai: user.emel, ref: ''
   };
@@ -307,6 +319,10 @@ function saveStaf_(admin, rows) {
 
 function setCfg_(admin, c) {
   const map = { sesi: norm_(c.sesi).toUpperCase(), ce: norm_(c.ce).toUpperCase(), borang_buka: c.buka ? 'YA' : 'TIDAK' };
+  if (Array.isArray(c.subjekList)) {
+    const list = c.subjekList.map(x => norm_(x).toUpperCase()).filter(Boolean);
+    map.senarai_subjek = list.filter((x, i) => list.indexOf(x) === i).join(';');
+  }
   withLock_(() => {
     const sh = sheet_('TETAPAN');
     const vals = sh.getDataRange().getValues();
@@ -379,22 +395,36 @@ function readEvals_() {
       id: String(r.id), sesi: String(r.sesi).toUpperCase(), ce: String(r.ce).toUpperCase(), masa: m, sumber: r.sumber,
       jabatan: norm_(r.jabatan).toUpperCase(), pensyarah: norm_(r.pensyarah).toUpperCase(), kelas: String(r.kelas || ''), sk: sk,
       amalan: String(r.amalan || ''), pb: String(r.penambahbaikan || ''), penilai: String(r.penilai || ''),
-      jawatan: String(r.jawatan_penilai || ''), emel_penilai: String(r.emel_penilai || '').toLowerCase(), ref: String(r.ref || '')
+      jawatan: String(r.jawatan_penilai || ''), emel_penilai: String(r.emel_penilai || '').toLowerCase(), ref: String(r.ref || ''),
+      subjek: norm_(r.subjek).toUpperCase()
     };
   });
+}
+
+// Pastikan baris tajuk ada semua kolum (untuk Sheet lama bila kolum baharu ditambah)
+function header_(sh, name) {
+  const n = sh.getLastColumn();
+  const h = n ? sh.getRange(1, 1, 1, n).getValues()[0].map(String) : [];
+  const missing = COLS[name].filter(k => h.indexOf(k) < 0);
+  if (missing.length) {
+    sh.getRange(1, h.length + 1, 1, missing.length).setValues([missing]);
+    missing.forEach(k => h.push(k));
+  }
+  return h;
 }
 
 function append_(name, objs) {
   if (!objs.length) return;
   const sh = sheet_(name);
-  const h = COLS[name];
+  const h = header_(sh, name);
   sh.getRange(sh.getLastRow() + 1, 1, objs.length, h.length).setValues(objs.map(o => h.map(k => safe_(o[k]))));
 }
 
 function cfg_() {
   const o = {};
   readTable_('TETAPAN').forEach(r => o[r.kunci] = r.nilai);
-  return { sesi: String(o.sesi || '').toUpperCase(), ce: String(o.ce || '').toUpperCase(), buka: yes_(o.borang_buka) };
+  const list = String(o.senarai_subjek || '').split(/[;\n]/).map(x => norm_(x).toUpperCase()).filter(Boolean);
+  return { sesi: String(o.sesi || '').toUpperCase(), ce: String(o.ce || '').toUpperCase(), buka: yes_(o.borang_buka), subjek: list.length ? list : SUBJEK_LALAI };
 }
 
 function folder_() {
