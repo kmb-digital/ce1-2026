@@ -2,30 +2,30 @@
 <html lang="ms">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0F2247">
-<title>Penilaian Pensyarah CE · Kolej MARA Banting</title>
+<title>Penilaian Pensyarah CE-1 · Kolej MARA Banting</title>
 <meta name="description" content="Sistem Penilaian Pensyarah (CE) Kolej MARA Banting — isi borang penilaian dan muat turun analisa individu serta jabatan.">
 <link rel="manifest" href="manifest.webmanifest?v=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Penilaian CE">
+<meta name="apple-mobile-web-app-title" content="Penilaian CE-1">
 <link rel="icon" type="image/png" href="https://kmb-digital.github.io/ce1-2027/favicon.png?v=1">
 <link rel="apple-touch-icon" href="https://kmb-digital.github.io/ce1-2027/apple-touch-icon.png?v=1">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Kolej MARA Banting">
 <meta property="og:url" content="https://kmb-digital.github.io/ce1-2027/">
-<meta property="og:title" content="Penilaian Pensyarah CE · KMB">
+<meta property="og:title" content="Penilaian Pensyarah CE-1 (Pencerapan) · KMB">
 <meta property="og:description" content="Isi borang penilaian pensyarah dan muat turun analisa individu serta jabatan — Unit Digitalisasi KMB.">
-<meta property="og:image" content="https://kmb-digital.github.io/ce1-2027/thumb.jpg">
+<meta property="og:image" content="https://kmb-digital.github.io/ce1-2027/thumb.jpg?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Penilaian Pensyarah CE — Kolej MARA Banting">
+<meta property="og:image:alt" content="Penilaian Pensyarah CE-1 (Pencerapan) — Kolej MARA Banting">
 <meta property="og:locale" content="ms_MY">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Penilaian Pensyarah CE · KMB">
+<meta name="twitter:title" content="Penilaian Pensyarah CE-1 (Pencerapan) · KMB">
 <meta name="twitter:description" content="Isi borang penilaian pensyarah dan muat turun analisa individu serta jabatan.">
-<meta name="twitter:image" content="https://kmb-digital.github.io/ce1-2027/thumb.jpg">
+<meta name="twitter:image" content="https://kmb-digital.github.io/ce1-2027/thumb.jpg?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -198,17 +198,57 @@ table{border-collapse:collapse;width:100%}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}#busy span::before{animation:none}}
 @media(max-width:980px){.split,.grid2{grid-template-columns:minmax(0,1fr)}.list{max-height:320px}.ulas{grid-template-columns:1fr}}
+/* ── Bar menu bawah (telefon) ── */
+.bnav,.sheet,.scrim{display:none}
 @media(max-width:900px){
- .authBox{grid-template-columns:1fr}.authArt{min-height:0;padding:28px 22px;gap:16px}.authArt ul{display:none}.crest{width:64px;height:64px;border-radius:18px}
- .shell{flex-direction:column;background:var(--bg)}
- .side{position:sticky;top:0;z-index:6;height:auto;flex:none;padding:12px 12px 0;gap:10px}
- .brand{padding:0}.mark{width:40px;height:40px;border-radius:12px}
- .nav{flex-direction:row;overflow-x:auto;gap:4px;padding-bottom:8px;scrollbar-width:none}.nav::-webkit-scrollbar{display:none}
- .nav-h{display:none}.nav button{width:auto;flex:none;padding:8px 12px;min-height:38px;font-size:13px}
- .nav button[aria-selected=true]::before{left:12px;right:12px;top:auto;bottom:0;width:auto;height:3px;border-radius:3px 3px 0 0}
- .side-foot{position:absolute;top:12px;right:12px;margin:0}.side-foot .legal,.who .l,.who .r{display:none}
- .who{flex-direction:row;align-items:center;padding:0;background:none;border:0}.who .n{display:none}
- .top{position:static}
+ .authBox{grid-template-columns:1fr;border-radius:22px}.authArt{min-height:0;padding:26px 22px 22px;gap:14px}.authArt ul{display:none}.crest{width:64px;height:64px;border-radius:18px}
+ .auth{padding:max(14px,env(safe-area-inset-top)) 14px 14px;align-items:start}
+ body:has(.shell:not([hidden])){background:var(--bg)}
+ .shell{flex-direction:column;background:var(--bg);box-shadow:none;padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+ .side{position:sticky;top:0;z-index:6;height:auto;flex:none;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;gap:0;flex-direction:row;align-items:center;box-shadow:0 4px 18px -8px rgba(0,0,0,.45)}
+ .brand{padding:0;flex:1;min-width:0}.mark{width:38px;height:38px;border-radius:11px}
+ .brand b{font-size:16px}.brand small{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .nav{display:none}
+ .side-foot{margin:0;flex:none}.side-foot .legal,.who .l,.who .r,.who .n{display:none}
+ .who{flex-direction:row;align-items:center;padding:0;background:none;border:0}
+ .who button{min-height:36px;width:36px;padding:0;justify-content:center;border-radius:10px}
+ .who button span,.who #bOut{display:none}
+ .top{position:static;padding:16px 16px 12px;background:transparent;border:0;backdrop-filter:none}
+ .top h1{font-size:22px}
+ .content{padding:4px 14px 24px}
+ .foot{display:none}
+ .card{border-radius:16px;padding:16px}
+ .kpis{grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:10px}.kpi{padding:12px 14px;border-radius:14px}.kpi b{font-size:26px}
+ .kpi.hero{grid-column:1/-1}
+ .bnav{display:grid;position:fixed;left:0;right:0;bottom:0;z-index:7;background:#fff;border-top:1px solid var(--line);box-shadow:0 -6px 20px -10px rgba(15,34,71,.25);padding:6px 6px calc(6px + env(safe-area-inset-bottom));grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+ .bnav button{flex-direction:column;gap:3px;border:0;background:none;min-height:54px;padding:4px 2px;font-size:11px;font-weight:700;color:var(--mute);border-radius:12px;line-height:1.1}
+ .bnav button svg{width:22px;height:22px}
+ .bnav button[aria-selected=true]{color:var(--navy)}
+ .bnav button[aria-selected=true] svg{background:var(--tint);border-radius:999px;padding:3px 14px;width:52px;height:30px;color:var(--red)}
+ .scrim{position:fixed;inset:0;background:rgba(10,20,45,.45);z-index:8}.scrim.on{display:block}
+ .sheet{position:fixed;left:0;right:0;bottom:0;z-index:9;background:#fff;border-radius:22px 22px 0 0;padding:10px 14px calc(16px + env(safe-area-inset-bottom));box-shadow:var(--shadowLg);transform:translateY(105%);transition:transform .22s ease;display:block}
+ .sheet.on{transform:none}
+ .sheet::before{content:"";display:block;width:40px;height:5px;border-radius:3px;background:var(--line2);margin:0 auto 10px}
+ .sheet h4{margin:4px 6px 8px;font-size:13px;color:var(--mute);font-weight:700}
+ .sheet button{width:100%;justify-content:flex-start;gap:14px;border:0;background:none;min-height:50px;font-size:15px;border-radius:12px;padding:8px 10px}
+ .sheet button[aria-selected=true]{background:var(--tint);color:var(--navy)}
+ .sheet button.danger{color:var(--terra)}
+ .sheet hr{border:0;border-top:1px solid var(--line);margin:6px 0}
+ .sticky{bottom:calc(64px + env(safe-area-inset-bottom));margin:0 -14px;padding:12px 14px;background:rgba(242,245,250,.96);backdrop-filter:blur(8px);border-top:1px solid var(--line)}
+ #toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+ .bar2>button,.bar2>label{flex:1 1 auto}
+ .paper{border-radius:12px;padding:12px}
+ .split{gap:12px}
+}
+@media(max-width:600px){
+ .tbl.stack thead{display:none}.tbl.stack tr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;padding:12px 0;border-bottom:1px solid var(--line)}
+ .tbl.stack td{border:0;padding:0;font-size:14px}
+ .tbl.stack td:first-child{grid-row:span 4;color:var(--mute);font-weight:700;padding-top:1px}
+ .tbl.stack td[data-k]::before{content:attr(data-k) ": ";color:var(--mute);font-size:12px}
+ .aspH{border-radius:14px 14px 0 0}
+ .it{padding:12px 14px;gap:8px}.it>span:nth-child(2){font-size:14.5px;line-height:1.4}
+ .rate{gap:6px;justify-content:space-between}.rate label{flex:1}.rate span{width:100%;height:46px;font-size:16px;border-radius:12px}
+ .fhead{grid-template-columns:1fr}
 }
 @media(max-width:600px){.it{grid-template-columns:2em minmax(0,1fr)}.rate{grid-column:2}.rate span{width:44px;height:42px}.bar{grid-template-columns:minmax(0,8em) minmax(0,1fr) 3em}.tbl{font-size:13px}.who button.ghost span{display:none}.sticky #nReset{display:none}.prog i{width:60px}.sticky{padding-top:14px}}
 </style>
@@ -346,6 +386,9 @@ table{border-collapse:collapse;width:100%}
     <footer class="foot"><span class="logo" aria-hidden="true"></span><span>© Kolej MARA Banting · Sistem Penilaian Pensyarah dibangunkan oleh Unit Digitalisasi KMB</span></footer>
   </div>
 </div>
+<nav class="bnav" id="bnav" aria-label="Menu utama"></nav>
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-label="Menu lain"></div>
 <div id="toast" role="status"></div>
 <div id="busy"><span>Sedang memproses…</span></div>
 
@@ -458,11 +501,30 @@ function buildTabs(){
   const want=store.get("ppTab","saya");const tab=TABS.find(t=>t[0]===want)?want:"saya";
   let g="";const groups=TABS.some(x=>x[2]!=="Saya");
   $("#tabs").innerHTML=TABS.map(t=>{const h=groups&&t[2]!==g?`<div class="nav-h">${t[2]}</div>`:"";g=t[2];return h+`<button role="tab" data-v="${t[0]}" aria-selected="${t[0]===tab}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[t[0]]}</svg>${t[1]}</button>`}).join("");
+  buildBnav();
   goTab(tab,false);
   $$("[data-admin]").forEach(b=>b.hidden=!isAdmin());
 }
+const SHORT={saya:"Laporan",nilai:"Nilai",buat:"Sejarah",status:"Status",ringkasan:"Ringkasan",jabatan:"Jabatan",individu:"Individu",admin:"Admin"};
+const svgI=(k,w)=>`<svg width="${w||18}" height="${w||18}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
+let PRIMARY=[];
+function buildBnav(){
+  const keys=TABS.map(t=>t[0]);
+  PRIMARY=keys.length<=4?keys:(isLead()?["saya","nilai","status","ringkasan"]:keys.slice(0,4));
+  const more=keys.filter(k=>!PRIMARY.includes(k));
+  $("#bnav").innerHTML=PRIMARY.map(k=>`<button data-v="${k}" aria-selected="false">${svgI(k,22)}<span>${SHORT[k]}</span></button>`).join("")+
+    `<button data-more="1" aria-selected="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>Lagi</span></button>`;
+  $("#sheet").innerHTML=(more.length?`<h4>Menu</h4>`+more.map(k=>`<button data-v="${k}" aria-selected="false">${svgI(k,20)}${esc(TABS.find(t=>t[0]===k)[1])}</button>`).join("")+"<hr>":"")+
+    `<h4>${esc(ME.nama)}</h4><button data-act="pass">${svgI("admin",20).replace(IC.admin,'<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 21 2M16 7l3 3M18 5l3 3"/>')}Tukar kata laluan</button><button data-act="out" class="danger"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Log keluar</button>`;
+}
+const sheet=on=>{$("#sheet").classList.toggle("on",on);$("#scrim").classList.toggle("on",on)};
+$("#scrim").onclick=()=>sheet(false);
+$("#bnav").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.more){sheet(true);return}goTab(b.dataset.v);window.scrollTo(0,0)};
+$("#sheet").onclick=e=>{const b=e.target.closest("button");if(!b)return;sheet(false);if(b.dataset.v){goTab(b.dataset.v);window.scrollTo(0,0)}else if(b.dataset.act==="pass")openPass(false);else if(b.dataset.act==="out")logout(false)};
 function goTab(v,save=true){
   $$("#tabs button").forEach(x=>x.setAttribute("aria-selected",x.dataset.v===v));
+  $$("#bnav button[data-v],#sheet button[data-v]").forEach(x=>x.setAttribute("aria-selected",x.dataset.v===v));
+  const mb=$("#bnav button[data-more]");if(mb)mb.setAttribute("aria-selected",!PRIMARY.includes(v));
   $$("section.view").forEach(s=>s.hidden=s.id!=="v-"+v);
   const t=TABS.find(x=>x[0]===v);$("#vTitle").textContent=t?t[1]:"";
   if(save)store.set("ppTab",v);
@@ -591,8 +653,8 @@ function renderStatus(){
         <button class="pri" id="stXls">Excel</button>
       </div>
     </div>
-    <div class="scroll"><table class="tbl"><thead><tr><th class="num">No.</th><th>Nama pensyarah</th><th>Jabatan</th><th>Unit</th><th>Penilai</th><th>Status</th></tr></thead><tbody>
-    ${rows.length?rows.map((r,i)=>`<tr><td class="num">${i+1}</td><td><b>${esc(r.nama)}</b>${r.luar?`<br><small style="color:var(--mute)">tiada dalam senarai staf</small>`:""}</td><td>${esc(r.jab)}</td><td>${esc(r.unit||"—")}</td><td class="pen">${r.evs.length?r.evs.map(e=>`${e.p}. ${esc(e.penilai)}<br><small>${esc(e.jawatan)}${e.kelas?" · "+esc(e.kelas):""}</small>`).join("<br>"):`<small>—</small>`}</td><td><span class="pill ${ST[r.st][1]}">${ST[r.st][0]}</span></td></tr>`).join(""):`<tr><td colspan="6" class="empty">Tiada padanan.</td></tr>`}
+    <div class="scroll"><table class="tbl stack"><thead><tr><th class="num">No.</th><th>Nama pensyarah</th><th>Jabatan</th><th>Unit</th><th>Penilai</th><th>Status</th></tr></thead><tbody>
+    ${rows.length?rows.map((r,i)=>`<tr><td class="num">${i+1}</td><td><b>${esc(r.nama)}</b>${r.luar?`<br><small style="color:var(--mute)">tiada dalam senarai staf</small>`:""}</td><td data-k="Jabatan">${esc(r.jab)}</td><td data-k="Unit">${esc(r.unit||"—")}</td><td class="pen">${r.evs.length?r.evs.map(e=>`${e.p}. ${esc(e.penilai)}<br><small>${esc(e.jawatan)}${e.kelas?" · "+esc(e.kelas):""}</small>`).join("<br>"):`<small>—</small>`}</td><td><span class="pill ${ST[r.st][1]}">${ST[r.st][0]}</span></td></tr>`).join(""):`<tr><td colspan="6" class="empty">Tiada padanan.</td></tr>`}
     </tbody></table></div>
     ${!all.length?`<p class="note">Tiada staf dalam skop anda. ${ME.peranan==="KU"?"Pastikan admin telah menetapkan Unit anda dan Unit pensyarah dalam senarai staf.":"Admin perlu tambah staf dalam Pentadbiran."}</p>`:""}
   </div>`;
