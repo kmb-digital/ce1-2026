@@ -87,7 +87,7 @@ function api(req) {
 function handle_(req) {
   const a = req.action;
   if (a === 'login') return login_(req);
-  if (a === 'info') return { ok: true, mode: examMode_() ? 'exam' : 'local' };
+  if (a === 'info') { const c = cfg_(); return { ok: true, mode: examMode_() ? 'exam' : 'local', ce: c.ce, jenis: c.jenis }; }
   const user = auth_(req.token);
   if (!user) return { ok: false, error: 'SESI_TAMAT' };
   switch (a) {
@@ -444,6 +444,7 @@ function saveStaf_(admin, rows) {
 
 function setCfg_(admin, c) {
   const map = { sesi: norm_(c.sesi).toUpperCase(), ce: norm_(c.ce).toUpperCase(), borang_buka: c.buka ? 'YA' : 'TIDAK' };
+  if (c.jenis != null) map.jenis_ce = norm_(c.jenis) || 'Pencerapan';
   if (Array.isArray(c.subjekList)) {
     const list = c.subjekList.map(x => norm_(x).toUpperCase()).filter(Boolean);
     map.senarai_subjek = list.filter((x, i) => list.indexOf(x) === i).join(';');
@@ -549,7 +550,7 @@ function cfg_() {
   const o = {};
   readTable_('TETAPAN').forEach(r => o[r.kunci] = r.nilai);
   const list = String(o.senarai_subjek || '').split(/[;\n]/).map(x => norm_(x).toUpperCase()).filter(Boolean);
-  return { sesi: String(o.sesi || '').toUpperCase(), ce: String(o.ce || '').toUpperCase(), buka: yes_(o.borang_buka), subjek: list.length ? list : SUBJEK_LALAI };
+  return { sesi: String(o.sesi || '').toUpperCase(), ce: String(o.ce || '').toUpperCase(), jenis: norm_(o.jenis_ce || 'Pencerapan'), buka: yes_(o.borang_buka), subjek: list.length ? list : SUBJEK_LALAI };
 }
 
 function folder_() {
