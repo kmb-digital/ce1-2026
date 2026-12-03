@@ -185,7 +185,7 @@ function userFromExam_(emel, r) {
   return {
     emel: emel, nama: ce ? ce.nama : norm_(r.NAMA).toUpperCase(),
     jabatan: (ce && ce.jabatan) || jab_(r.JABATAN), unit: (ce && ce.unit) || norm_(r.UNIT).toUpperCase(),
-    peranan: peranan, mustChange: String(r.PERLU_TUKAR).trim().toUpperCase() === 'YA', dalamStaf: !!ce
+    peranan: peranan, mustChange: String(r.PERLU_TUKAR).trim().toUpperCase() === 'YA', dalamStaf: !!ce, nama_lain: ce ? ce.nama_lain : ''
   };
 }
 
@@ -358,7 +358,10 @@ function me_(user) {
     e.pensyarah === user.nama ||
     (role === 'KJ' && (jabOf[e.pensyarah] || e.jabatan) === user.jabatan) ||
     (role === 'KU' && !!user.unit && unitOf[e.pensyarah] === user.unit));
-  const given = all.filter(e => e.emel_penilai === user.emel && e.sumber === 'SISTEM');
+  // Penilaian yang dibuat oleh pengguna ini: dalam sistem, atau melalui Microsoft Forms (Excel diimport) —
+  // dipadankan dengan emel penilai, atau nama penilai (termasuk "nama lain" dalam senarai staf)
+  const myNames = [user.nama].concat(String(user.nama_lain || '').split(/[;\n]/)).map(x => norm_(x).toUpperCase()).filter(Boolean);
+  const given = all.filter(e => (e.emel_penilai && e.emel_penilai === user.emel) || (e.sumber === 'IMPORT' && myNames.indexOf(norm_(e.penilai).toUpperCase()) >= 0));
   const subj = {};
   staf.forEach(s => { if (s.subjek) subj[s.nama] = s.subjek; });
   const clean = e => { const o = Object.assign({}, e); if (!isAdm) delete o.emel_penilai; return o; };
@@ -425,6 +428,7 @@ function requestEdit_(user, id, sebab) {
   if (sebab.length < 5) return { ok: false, error: 'Sila nyatakan sebab permohonan edit.' };
   const e = readEvals_().find(x => x.id === String(id) && x.emel_penilai === user.emel);
   if (!e) return { ok: false, error: 'Penilaian tidak dijumpai.' };
+  if (e.sumber !== 'SISTEM') return { ok: false, error: 'Penilaian Microsoft Forms tidak boleh diedit dalam sistem. Hubungi Super Admin.' };
   const ada = readTable_('PERMOHONAN').find(r => String(r.eval_id) === e.id && (r.status === 'MENUNGGU' || r.status === 'LULUS'));
   if (ada) return { ok: false, error: ada.status === 'LULUS' ? 'Permohonan sudah diluluskan. Sila edit penilaian.' : 'Permohonan sedang menunggu keputusan.' };
   const row = { id: Utilities.getUuid(), masa: new Date().toISOString(), eval_id: e.id, emel_penilai: user.emel, penilai: user.nama,
