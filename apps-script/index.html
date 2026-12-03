@@ -58,20 +58,21 @@ button:disabled{opacity:.5;cursor:wait}
 a{color:var(--accent)}
 
 /* ── Log masuk ── */
-.auth{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
-.authArt{background:radial-gradient(1200px 600px at -10% -20%,#24427E 0%,transparent 60%),linear-gradient(160deg,#12285A,#0B1A3A);color:#C9D4EA;padding:clamp(28px,5vw,64px);display:flex;flex-direction:column;justify-content:center;gap:26px;position:relative;overflow:hidden}
-.authArt::after{content:"";position:absolute;right:-120px;bottom:-120px;width:380px;height:380px;border-radius:50%;border:56px solid rgba(224,68,77,.16)}
+.auth{min-height:100vh;display:grid;place-items:center;padding:clamp(16px,4vw,48px);background:radial-gradient(900px 500px at 50% -10%,#DCE6F5,transparent 70%),var(--bg)}
+.authBox{width:100%;max-width:1000px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border-radius:24px;overflow:hidden;background:#fff;box-shadow:var(--shadowLg);border:1px solid var(--line)}
+.authArt{min-height:560px;background:radial-gradient(1200px 600px at -10% -20%,#24427E 0%,transparent 60%),linear-gradient(160deg,#12285A,#0B1A3A);color:#C9D4EA;padding:clamp(28px,5vw,64px);display:flex;flex-direction:column;justify-content:center;gap:26px;position:relative;overflow:hidden}
+.authArt::after{content:"";position:absolute;right:-110px;bottom:-110px;width:300px;height:300px;border-radius:50%;border:46px solid rgba(224,68,77,.16)}
 .crest{width:92px;height:92px;border-radius:24px;background:#fff;display:grid;place-items:center;padding:8px;box-shadow:0 14px 34px -10px rgba(0,0,0,.55)}
 .crest img{width:100%;height:100%;object-fit:contain}
 .authArt .eyebrow{font-size:13px;font-weight:700;color:#8FA2C6;letter-spacing:.02em}
-.authArt h1{font-size:clamp(32px,4vw,48px);line-height:1.05;color:#fff;text-wrap:balance}
+.authArt h1{font-size:clamp(30px,3.2vw,40px);line-height:1.05;color:#fff;text-wrap:balance}
 .authArt h1 em{font-style:normal;color:var(--redLt)}
 .authArt ul{list-style:none;margin:0;padding:0;display:grid;gap:12px;max-width:440px;position:relative;z-index:1}
 .authArt li{display:flex;gap:12px;align-items:flex-start;font-size:15px}
 .authArt li b{color:#fff;display:block}
 .authArt li svg{flex:none;margin-top:2px;color:var(--redLt)}
-.authForm{display:grid;place-items:center;padding:clamp(22px,5vw,56px)}
-.center{width:100%;max-width:420px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:clamp(24px,4vw,36px);box-shadow:var(--shadowLg)}
+.authForm{display:grid;place-items:center;padding:clamp(22px,4vw,48px)}
+.center{width:100%;max-width:380px}
 .center h2{font-size:26px;margin-bottom:6px}.center>p{color:var(--mute);margin:0 0 20px}
 .fld{display:flex;flex-direction:column;gap:6px;margin-bottom:14px;font-size:14px;font-weight:700;color:var(--ink2)}
 .fld input,.fld select{width:100%}
@@ -79,7 +80,8 @@ a{color:var(--accent)}
 .wide{width:100%;justify-content:center;min-height:48px;font-size:15px}
 
 /* ── Rangka aplikasi ── */
-.shell{display:flex;min-height:100vh;background:linear-gradient(90deg,#0C1B3D 260px,var(--bg) 260px)}
+.shell{display:flex;min-height:100vh;max-width:1500px;margin:0 auto;background:var(--bg);box-shadow:0 0 0 1px var(--line),0 0 60px -20px rgba(15,34,71,.25)}
+body:has(.shell:not([hidden])){background:#E4EAF3}
 .side{flex:0 0 260px;background:linear-gradient(180deg,#12285A 0%,#0C1B3D 100%);color:#C9D4EA;padding:22px 14px 18px;display:flex;flex-direction:column;gap:24px;position:sticky;top:0;height:100vh;overflow:auto}
 .brand{display:flex;align-items:center;gap:12px;padding:2px 8px}
 .mark{flex:none;width:48px;height:48px;border-radius:14px;background:#fff;display:grid;place-items:center;padding:4px;box-shadow:0 4px 12px -2px rgba(0,0,0,.45)}
@@ -142,7 +144,7 @@ table{border-collapse:collapse;width:100%}
 .list button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .list button[aria-current=true]{background:var(--tint);box-shadow:inset 3px 0 0 var(--red)}
 .list small{color:var(--mute);display:block;font-size:12px;font-weight:500}
-.paper{background:#fff;color:#111;border-radius:8px;border:1px solid var(--line);box-shadow:var(--shadowLg);padding:clamp(14px,3vw,30px);overflow-x:auto}
+.paper{max-width:1100px;background:#fff;color:#111;border-radius:8px;border:1px solid var(--line);box-shadow:var(--shadowLg);padding:clamp(14px,3vw,30px);overflow-x:auto}
 .paper table{font-size:12px}.paper td,.paper th{border:1px solid #9fb3cf;padding:4px 6px;vertical-align:middle}
 .rt{background:#5b8fd0;color:#fff;text-align:center;font-weight:700;padding:6px;font-size:14px;margin-bottom:6px}
 .info td:first-child{background:#2f6db3;color:#fff;font-weight:700;width:150px}.info td{background:#dce6f4;border-color:#fff!important}
@@ -190,7 +192,7 @@ table{border-collapse:collapse;width:100%}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}#busy span::before{animation:none}}
 @media(max-width:980px){.split,.grid2{grid-template-columns:minmax(0,1fr)}.list{max-height:320px}.ulas{grid-template-columns:1fr}}
 @media(max-width:900px){
- .auth{grid-template-columns:1fr}.authArt{padding:28px 22px;gap:16px}.authArt ul{display:none}.crest{width:64px;height:64px;border-radius:18px}
+ .authBox{grid-template-columns:1fr}.authArt{min-height:0;padding:28px 22px;gap:16px}.authArt ul{display:none}.crest{width:64px;height:64px;border-radius:18px}
  .shell{flex-direction:column;background:var(--bg)}
  .side{position:sticky;top:0;z-index:6;height:auto;flex:none;padding:12px 12px 0;gap:10px}
  .brand{padding:0}.mark{width:40px;height:40px;border-radius:12px}
@@ -206,6 +208,7 @@ table{border-collapse:collapse;width:100%}
 </head>
 <body>
 <div id="auth" class="auth" hidden>
+ <div class="authBox">
   <div class="authArt">
     <div class="crest"><img src="https://kmb-digital.github.io/ce1-2027/logo.webp" alt="Logo Kolej MARA Banting"></div>
     <div>
@@ -239,6 +242,7 @@ table{border-collapse:collapse;width:100%}
       <button type="button" id="pCancel" class="wide" style="margin-top:8px" hidden>Batal</button>
     </form>
   </div>
+ </div>
 </div>
 
 <div id="app" class="shell" hidden>
@@ -330,7 +334,7 @@ table{border-collapse:collapse;width:100%}
 <script>
 {
 /* ======== TETAPAN: tampal URL Web App Apps Script di sini (untuk hosting di GitHub) ======== */
-const API_URL = window.CE_API_URL || "PASTE_WEB_APP_URL_HERE";
+const API_URL = (window.CE_API_URL && /^https:/.test(window.CE_API_URL)) ? window.CE_API_URL : "https://script.google.com/macros/s/AKfycbw0yohULrunW5yOH98_42fqBOIZb8T8jMsN9UWzmH0abPPEQ6qtVtzaGzRqVdtYwBONYQ/exec";
 
 const ITEMS=["Penyediaan Rancangan Pengajaran yang lengkap (Tajuk, Objektif/ Hasil Pembelajaran, Isi, Alatan Pedagogikal & Refleksi)","Rancangan Pengajaran mengambil kira pengetahuan sedia ada, kerencaman pelajar, kepelbagaian gaya belajar, strategi pengajaran dan masa yang diperuntukan.","Menggunakan sekurang-kurangnya salah satu strategi pengajaran yang dicadangkan dalam ATL IBO (inkuiri, berfokuskan konsep, konstekstual, kolaboratif, perbezaan dan berasaskan penilaian)","Menunjukkan tahap keilmuan yang tinggi","Menyampaikan isi pengajaran dengan jelas dan mudah difahami","Memiliki pengetahuan terkini terhadap kandungan yang diajar","Dapat mengkaitkan konsep yang diajar dengan pengalaman dan pengetahuan pelajar.","Dapat menarik dan mengekal minat pelajar semasa mengajar","Menggunakan alatan pedagogikal bantu mengajar yang berkesan sesuai dengan Pembelajaran Abad ke 21","Menggunakan teknik menyoal yang boleh meningkatkan metakognitif pelajar","Mempamerkan kreativiti dalam proses PdP yang bersesuaian dengan Pembelajaran Abad ke 21","Memberi arahan yang difahami oleh pelajar","Melakukan penilaian semasa proses PdP","Menerapkan sekurang-kurangnya salah satu kemahiran yang perlu dikuasai oleh pelajar seperti yang dicadangkan oleh ATL IBO (kemahiran berfikir, kemahiran sosial, kemahiran komunikasi, kemahiran pengurusan diri, kemahiran penyelidikan)","Menggunakan suara yang jelas","Menggunakan bahasa pengantar yang bersesuaian dengan subjek yang diajar semasa proses PdP","Memanggil pelajar dengan menyebut nama","Memberi layanan yang adil kepada semua pelajar","Berinteraksi dengan semua pelajar","Sedia mendengar pendapat pelajar","Memberi respon kepada soalan pelajar","Memberi penghargaan terhadap perlakuan positif pelajar","Menyimpan rekod pencapaian pelajar","Membuat refleksi terhadap pengajarannya (kandungan, strategi pengajaran dan kemahiran pelajar seperti yang dicadangkan dalam ATL IBO)","Merekod program intervensi yang dilaksanakan","Sentiasa menjaga penampilan diri","Sentiasa menepati masa","Mewujudkan suasana kelas yang kondusif sebelum memulakan PdP","Mengambil kedatangan pelajar","Menggunakan LMS dalam pengurusan bahan PdP kepada pelajar"];
 const ASPEK=[["Rancangan Pengajaran",0,3],["Penyampaian Dalam Kelas",3,14],["Komunikasi",14,16],["Kemahiran Interpersonal",16,22],["Penilaian",22,25],["Penampilan",25,27],["Pengurusan Kelas",27,30]];
