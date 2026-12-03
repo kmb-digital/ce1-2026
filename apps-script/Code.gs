@@ -20,6 +20,7 @@ const EXAM_TAB = 'PENGGUNA';
 const FOLDER_NAME = 'Analisa Penilaian Pensyarah - Fail Excel';
 const N_ITEM = 30;
 const TOKEN_TTL = 21600; // 6 jam
+const APP_URL = 'https://kmb-digital.github.io/ce1-2026/';
 
 // Senarai subjek lalai (tanpa SL/HL). Admin boleh ubah di halaman Pentadbiran → Tetapan.
 const SUBJEK_LALAI = [
@@ -36,8 +37,9 @@ const COLS = {
   STAF: ['emel', 'nama', 'jabatan', 'no_gaji', 'peranan', 'subjek', 'nama_lain', 'aktif', 'salt', 'hash', 'mesti_tukar', 'unit'],
   PENILAIAN: ['id', 'sesi', 'ce', 'masa', 'sumber', 'jabatan', 'pensyarah', 'kelas']
     .concat(Array.from({ length: N_ITEM }, (_, i) => 's' + (i + 1)))
-    .concat(['amalan', 'penambahbaikan', 'penilai', 'jawatan_penilai', 'emel_penilai', 'ref', 'subjek']),
+    .concat(['amalan', 'penambahbaikan', 'penilai', 'jawatan_penilai', 'emel_penilai', 'ref', 'subjek', 'diedit']),
   TETAPAN: ['kunci', 'nilai'],
+  PERMOHONAN: ['id', 'masa', 'eval_id', 'emel_penilai', 'penilai', 'pensyarah', 'kelas', 'sesi_ce', 'sebab', 'status', 'masa_keputusan', 'catatan', 'oleh'],
   LOG: ['masa', 'emel', 'tindakan', 'butiran']
 };
 
@@ -56,6 +58,7 @@ function setup() {
   if (t.getLastRow() < 2) {
     t.getRange(2, 1, 4, 2).setValues([['sesi', 'JUN-DIS 2026'], ['ce', 'CE-1'], ['borang_buka', 'YA'], ['admin_emel', '']]);
   }
+  if (!readTable_('TETAPAN').some(r => r.kunci === 'superadmin_emel')) append_('TETAPAN', [{ kunci: 'superadmin_emel', nilai: '' }]);
   if (!readTable_('TETAPAN').some(r => r.kunci === 'admin_emel')) append_('TETAPAN', [{ kunci: 'admin_emel', nilai: '' }]);
   // no_gaji disimpan sebagai teks supaya sifar di depan tidak hilang
   book.getSheetByName('STAF').getRange('D:D').setNumberFormat('@');
@@ -94,10 +97,11 @@ function handle_(req) {
     case 'changePass': return changePass_(user, req);
     case 'logout': CacheService.getScriptCache().remove('t_' + req.token); return { ok: true };
     case 'me': return me_(user);
-    case 'submitEval': return submitEval_(user, req.data);
-    case 'deleteOwn': return deleteEval_(user, req.id, false);
+    case 'submitEval': return submitEval_(user, req.data, req.editId);
+    case 'requestEdit': return requestEdit_(user, req.id, req.sebab);
   }
-  if (user.peranan !== 'ADMIN') return { ok: false, error: 'Tiada kebenaran.' };
+  // Tindakan di bawah hanya untuk SUPER ADMIN. ADMIN biasa = lihat sahaja.
+  if (user.peranan !== 'SUPERADMIN') return { ok: false, error: 'Tiada kebenaran. Hanya Super Admin boleh membuat perubahan.' };
   switch (a) {
     case 'importRows': return importRows_(user, req);
     case 'listStaf': return listStaf_();
@@ -107,6 +111,7 @@ function handle_(req) {
     case 'deleteEval': return deleteEval_(user, req.id, true);
     case 'setCfg': return setCfg_(user, req.cfg);
     case 'setPeta': return setPeta_(user, req.peta);
+    case 'decideReq': return decideReq_(user, req.id, req.lulus, req.catatan);
   }
   return { ok: false, error: 'Tindakan tidak dikenali.' };
 }
@@ -146,16 +151,37 @@ function examCheck_(pw, h) {
 }
 function examMake_(pw) { const salt = Utilities.getUuid().slice(0, 8); return salt + '$' + examSha_(salt + pw); }
 function examRoles_(r) { return String(r.PERANAN || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean); }
-function admins_() {
+// Super Admin = semua kuasa (tetapan, import, staf, padam, permohonan edit).
+// Admin = lihat semua laporan sahaja, tiada perubahan.
+// TETAPAN: superadmin_emel dan admin_emel (pisahkan dengan ;). STAF: peranan SUPERADMIN / ADMIN juga diterima.
+function roleLists_() {
   const o = {};
   readTable_('TETAPAN').forEach(r => o[r.kunci] = r.nilai);
-  return String(o.admin_emel || '').toLowerCase().split(/[;,\s]+/).filter(Boolean);
+  const sp = x => String(x || '').toLowerCase().split(/[;,\s]+/).filter(Boolean);
+  return { sup: sp(o.superadmin_emel), adm: sp(o.admin_emel) };
+}
+function admins_() { const L = roleLists_(); return L.sup.concat(L.adm); }
+function superEmails_() {
+  const L = roleLists_();
+  const st = readStaf_().filter(s => s.aktif && s.peranan === 'SUPERADMIN' && s.emel).map(s => s.emel);
+  const all = L.sup.concat(st);
+  return all.length ? all : L.adm.concat(readStaf_().filter(s => s.aktif && s.peranan === 'ADMIN' && s.emel).map(s => s.emel));
+}
+function resolveRole_(emel, base) {
+  const L = roleLists_();
+  let r = base;
+  if (L.sup.indexOf(emel) >= 0) r = 'SUPERADMIN';
+  else if (L.adm.indexOf(emel) >= 0 && r !== 'SUPERADMIN') r = 'ADMIN';
+  // Serasi dengan tetapan lama: jika belum ada Super Admin langsung, Admin bertindak sebagai Super Admin
+  if (r === 'ADMIN' && !L.sup.length && !readStaf_().some(s => s.aktif && s.peranan === 'SUPERADMIN')) r = 'SUPERADMIN';
+  return r;
 }
 // Gabung akaun exam (identiti, peranan, kata laluan) dengan tab STAF CE (jabatan, unit, subjek, ejaan nama)
 function userFromExam_(emel, r) {
   const ce = readStaf_().find(s => s.emel === emel && s.aktif) || null;
   const roles = examRoles_(r);
-  const peranan = admins_().indexOf(emel) >= 0 ? 'ADMIN' : roles.indexOf('KETUA_JABATAN') >= 0 ? 'KJ' : roles.indexOf('KETUA_UNIT') >= 0 ? 'KU' : 'GURU';
+  const base = (ce && (ce.peranan === 'SUPERADMIN' || ce.peranan === 'ADMIN')) ? ce.peranan : roles.indexOf('KETUA_JABATAN') >= 0 ? 'KJ' : roles.indexOf('KETUA_UNIT') >= 0 ? 'KU' : 'GURU';
+  const peranan = resolveRole_(emel, base);
   return {
     emel: emel, nama: ce ? ce.nama : norm_(r.NAMA).toUpperCase(),
     jabatan: (ce && ce.jabatan) || jab_(r.JABATAN), unit: (ce && ce.unit) || norm_(r.UNIT).toUpperCase(),
@@ -210,7 +236,7 @@ function auth_(token) {
     if (r && String(r.AKTIF).trim().toUpperCase() !== 'TIDAK') user = userFromExam_(emel, r);
   } else {
     const s = readStaf_().find(x => x.emel === emel && x.aktif);
-    if (s) { user = s; user.mustChange = !s.hash || s.mesti_tukar; if (admins_().indexOf(emel) >= 0) user.peranan = 'ADMIN'; }
+    if (s) { user = s; user.mustChange = !s.hash || s.mesti_tukar; user.peranan = resolveRole_(emel, s.peranan); }
   }
   if (!user) return null;
   cache.put('t_' + token, emel, TOKEN_TTL);
@@ -326,15 +352,20 @@ function me_(user) {
   // Peranan: ADMIN = semua; KJ = semua dalam jabatannya; KU = semua dalam unitnya; GURU = diri sendiri
   const jabOf = {}, unitOf = {};
   staf.forEach(s => { jabOf[s.nama] = s.jabatan; unitOf[s.nama] = s.unit; });
+  const isAdm = role === 'ADMIN' || role === 'SUPERADMIN';
   const visible = all.filter(e =>
-    role === 'ADMIN' ||
+    isAdm ||
     e.pensyarah === user.nama ||
     (role === 'KJ' && (jabOf[e.pensyarah] || e.jabatan) === user.jabatan) ||
     (role === 'KU' && !!user.unit && unitOf[e.pensyarah] === user.unit));
   const given = all.filter(e => e.emel_penilai === user.emel && e.sumber === 'SISTEM');
   const subj = {};
   staf.forEach(s => { if (s.subjek) subj[s.nama] = s.subjek; });
-  const clean = e => { const o = Object.assign({}, e); if (role !== 'ADMIN') delete o.emel_penilai; return o; };
+  const clean = e => { const o = Object.assign({}, e); if (!isAdm) delete o.emel_penilai; return o; };
+  const reqs = readTable_('PERMOHONAN').map(r => ({ id: String(r.id), masa: r.masa instanceof Date ? r.masa.toISOString() : String(r.masa || ''),
+    eval_id: String(r.eval_id), emel_penilai: String(r.emel_penilai || '').toLowerCase(), penilai: String(r.penilai || ''), pensyarah: String(r.pensyarah || ''),
+    kelas: String(r.kelas || ''), sesi_ce: String(r.sesi_ce || ''), sebab: String(r.sebab || ''), status: String(r.status || ''),
+    masa_keputusan: r.masa_keputusan instanceof Date ? r.masa_keputusan.toISOString() : String(r.masa_keputusan || ''), catatan: String(r.catatan || ''), oleh: String(r.oleh || '') }));
   return {
     ok: true,
     user: { emel: user.emel, nama: user.nama, jabatan: user.jabatan, unit: user.unit, peranan: role, mustChange: !!user.mustChange, dalamStaf: user.dalamStaf !== false },
@@ -343,17 +374,24 @@ function me_(user) {
     staf: staf.map(s => ({ nama: s.nama, jabatan: s.jabatan, unit: s.unit })),
     subj: subj,
     evals: visible.map(clean),
-    given: given.map(clean)
+    given: given.map(clean),
+    reqs: role === 'SUPERADMIN' ? reqs : reqs.filter(r => r.emel_penilai === user.emel)
   };
 }
 
 /* ================= SUBMIT / DELETE ================= */
-function submitEval_(user, d) {
+function submitEval_(user, d, editId) {
   const cfg = cfg_();
-  if (!cfg.buka) return { ok: false, error: 'Borang penilaian sedang ditutup.' };
   d = d || {};
+  let orig = null, req = null;
+  if (editId) {
+    orig = readEvals_().find(e => e.id === String(editId) && e.emel_penilai === user.emel);
+    req = readTable_('PERMOHONAN').find(r => String(r.eval_id) === String(editId) && String(r.emel_penilai).toLowerCase() === user.emel && r.status === 'LULUS');
+    if (!orig || !req) return { ok: false, error: 'Tiada kelulusan edit untuk penilaian ini.' };
+    d.pensyarah = orig.pensyarah;
+  } else if (!cfg.buka) return { ok: false, error: 'Borang penilaian sedang ditutup.' };
   const staf = readStaf_().filter(s => s.aktif);
-  const target = staf.find(s => s.nama === norm_(d.pensyarah).toUpperCase());
+  const target = staf.find(s => s.nama === norm_(d.pensyarah).toUpperCase()) || (orig ? { nama: orig.pensyarah, jabatan: orig.jabatan } : null);
   if (!target) return { ok: false, error: 'Pensyarah tidak dijumpai dalam senarai staf.' };
   if (target.nama === user.nama) return { ok: false, error: 'Anda tidak boleh menilai diri sendiri.' };
   if (cfg.skipJab.indexOf(target.jabatan) >= 0) return { ok: false, error: 'Jabatan ' + target.jabatan + ' tidak dinilai.' };
@@ -369,9 +407,63 @@ function submitEval_(user, d) {
     penilai: user.nama, jawatan_penilai: norm_(d.jawatan).toUpperCase(), emel_penilai: user.emel, ref: ''
   };
   sk.forEach((x, i) => row['s' + (i + 1)] = x);
+  if (orig) {
+    const patch = { kelas: row.kelas, subjek: row.subjek, amalan: row.amalan, penambahbaikan: row.penambahbaikan, jawatan_penilai: row.jawatan_penilai, diedit: new Date().toISOString() };
+    sk.forEach((x, i) => patch['s' + (i + 1)] = x);
+    withLock_(() => { patchRow_('PENILAIAN', orig.id, patch); patchRow_('PERMOHONAN', req.id, { status: 'SELESAI' }); });
+    log_(user.emel, 'edit penilaian (diluluskan)', orig.pensyarah);
+    return { ok: true, id: orig.id, edited: true };
+  }
   withLock_(() => append_('PENILAIAN', [row]));
   log_(user.emel, 'hantar penilaian', target.nama);
   return { ok: true, id: row.id };
+}
+
+/* ================= PERMOHONAN EDIT ================= */
+function requestEdit_(user, id, sebab) {
+  sebab = String(sebab || '').trim();
+  if (sebab.length < 5) return { ok: false, error: 'Sila nyatakan sebab permohonan edit.' };
+  const e = readEvals_().find(x => x.id === String(id) && x.emel_penilai === user.emel);
+  if (!e) return { ok: false, error: 'Penilaian tidak dijumpai.' };
+  const ada = readTable_('PERMOHONAN').find(r => String(r.eval_id) === e.id && (r.status === 'MENUNGGU' || r.status === 'LULUS'));
+  if (ada) return { ok: false, error: ada.status === 'LULUS' ? 'Permohonan sudah diluluskan. Sila edit penilaian.' : 'Permohonan sedang menunggu keputusan.' };
+  const row = { id: Utilities.getUuid(), masa: new Date().toISOString(), eval_id: e.id, emel_penilai: user.emel, penilai: user.nama,
+    pensyarah: e.pensyarah, kelas: e.kelas, sesi_ce: e.sesi + ' ' + e.ce, sebab: sebab.slice(0, 1000), status: 'MENUNGGU', masa_keputusan: '', catatan: '', oleh: '' };
+  withLock_(() => append_('PERMOHONAN', [row]));
+  log_(user.emel, 'mohon edit', e.pensyarah);
+  superEmails_().forEach(to => mail_(to, 'Permohonan edit penilaian: ' + user.nama,
+    'Permohonan edit penilaian pensyarah baharu.\n\nPenilai: ' + user.nama + '\nPensyarah dinilai: ' + e.pensyarah + ' (' + e.kelas + ')\nSesi: ' + row.sesi_ce +
+    '\nSebab: ' + sebab + '\n\nSemak dan buat keputusan di ' + APP_URL + ' (menu Permohonan Edit).'));
+  return { ok: true };
+}
+function decideReq_(admin, id, lulus, catatan) {
+  const r = readTable_('PERMOHONAN').find(x => String(x.id) === String(id));
+  if (!r) return { ok: false, error: 'Permohonan tidak dijumpai.' };
+  if (r.status !== 'MENUNGGU') return { ok: false, error: 'Permohonan ini sudah diputuskan.' };
+  const st = lulus ? 'LULUS' : 'DITOLAK';
+  withLock_(() => patchRow_('PERMOHONAN', r.id, { status: st, masa_keputusan: new Date().toISOString(), catatan: String(catatan || '').slice(0, 500), oleh: admin.nama }));
+  log_(admin.emel, 'keputusan permohonan ' + st, r.penilai + ' → ' + r.pensyarah);
+  mail_(String(r.emel_penilai), 'Permohonan edit penilaian ' + (lulus ? 'DILULUSKAN' : 'DITOLAK'),
+    'Permohonan anda untuk mengedit penilaian ' + r.pensyarah + ' (' + r.kelas + ') telah ' + (lulus ? 'DILULUSKAN' : 'DITOLAK') + '.' +
+    (catatan ? '\nCatatan: ' + catatan : '') + (lulus ? '\n\nLog masuk ke ' + APP_URL + ', buka "Penilaian Saya Buat" dan tekan "Edit sekarang".' : ''));
+  return { ok: true };
+}
+function patchRow_(name, id, patch) {
+  const sh = sheet_(name);
+  const h = header_(sh, name);
+  const vals = sh.getDataRange().getValues();
+  const ci = h.indexOf('id');
+  for (let r = 1; r < vals.length; r++) {
+    if (String(vals[r][ci]) === String(id)) {
+      Object.keys(patch).forEach(k => { const c = h.indexOf(k); if (c >= 0) sh.getRange(r + 1, c + 1).setValue(safe_(patch[k])); });
+      return true;
+    }
+  }
+  return false;
+}
+function mail_(to, subject, body) {
+  try { if (to) GmailApp.sendEmail(to, subject, body, { name: 'Penilaian Pensyarah KMB' }); }
+  catch (e) { log_('', 'emel gagal', to + ': ' + String(e && e.message || e)); }
 }
 
 function deleteEval_(user, id, isAdmin) {
@@ -460,7 +552,7 @@ function saveStaf_(admin, rows) {
       }
       const o = {
         emel: String(x.emel || '').trim().toLowerCase(), nama: norm_(x.nama).toUpperCase(), jabatan: norm_(x.jabatan).toUpperCase(),
-        no_gaji: String(x.no_gaji || '').trim(), peranan: ['ADMIN', 'KJ', 'KU', 'GURU'].indexOf(String(x.peranan).toUpperCase()) >= 0 ? String(x.peranan).toUpperCase() : 'GURU',
+        no_gaji: String(x.no_gaji || '').trim(), peranan: ['SUPERADMIN', 'ADMIN', 'KJ', 'KU', 'GURU'].indexOf(String(x.peranan).toUpperCase()) >= 0 ? String(x.peranan).toUpperCase() : 'GURU',
         subjek: norm_(x.subjek).toUpperCase(), unit: norm_(x.unit).toUpperCase(), nama_lain: String(x.nama_lain || '').toUpperCase(), aktif: x.aktif === false || x.aktif === 'TIDAK' ? 'TIDAK' : 'YA'
       };
       if (!o.nama) return;
@@ -505,7 +597,12 @@ function setCfg_(admin, c) {
 
 /* ================= HELPERS ================= */
 function ss_() { return SS_ID ? SpreadsheetApp.openById(SS_ID) : SpreadsheetApp.getActive(); }
-function sheet_(n) { const s = ss_().getSheetByName(n); if (!s) throw new Error('Tab ' + n + ' tiada. Jalankan setup().'); return s; }
+function sheet_(n) {
+  let s = ss_().getSheetByName(n);
+  if (!s && COLS[n]) { s = ss_().insertSheet(n); s.getRange(1, 1, 1, COLS[n].length).setValues([COLS[n]]); }
+  if (!s) throw new Error('Tab ' + n + ' tiada. Jalankan setup().');
+  return s;
+}
 function norm_(v) { return String(v == null ? '' : v).replace(/[ \s]+/g, ' ').trim(); }
 // Elak teks ulasan dibaca sebagai formula oleh Google Sheets
 function safe_(v) {
@@ -533,6 +630,7 @@ function readStaf_() {
 // Terima juga kod Sistem Peperiksaan: KETUA_JABATAN → KJ, KETUA_UNIT → KU (boleh ada beberapa, dipisah koma)
 function peranan_(v) {
   const L = String(v || '').toUpperCase().split(/[,;\/]+/).map(x => x.trim()).filter(Boolean);
+  if (L.indexOf('SUPERADMIN') >= 0 || L.indexOf('SUPER ADMIN') >= 0) return 'SUPERADMIN';
   if (L.indexOf('ADMIN') >= 0) return 'ADMIN';
   if (L.indexOf('KJ') >= 0 || L.indexOf('KETUA_JABATAN') >= 0 || L.indexOf('KETUA JABATAN') >= 0) return 'KJ';
   if (L.indexOf('KU') >= 0 || L.indexOf('KETUA_UNIT') >= 0 || L.indexOf('KETUA UNIT') >= 0) return 'KU';
@@ -570,7 +668,7 @@ function readEvals_() {
       jabatan: jab_(r.jabatan), pensyarah: norm_(r.pensyarah).toUpperCase(), kelas: String(r.kelas || ''), sk: sk,
       amalan: String(r.amalan || ''), pb: String(r.penambahbaikan || ''), penilai: String(r.penilai || ''),
       jawatan: String(r.jawatan_penilai || ''), emel_penilai: String(r.emel_penilai || '').toLowerCase(), ref: String(r.ref || ''),
-      subjek: norm_(r.subjek).toUpperCase()
+      subjek: norm_(r.subjek).toUpperCase(), diedit: r.diedit instanceof Date ? r.diedit.toISOString() : String(r.diedit || '')
     };
   });
 }

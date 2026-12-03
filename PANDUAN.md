@@ -74,3 +74,10 @@ Nota:
 - Tukar kata laluan dalam sistem CE akan menukar kata laluan Sistem Peperiksaan juga, kerana akaunnya sama.
 - Set semula kata laluan dibuat oleh UPPD dalam Sistem Peperiksaan.
 - Kata laluan awal yang lebih 14 hari dan belum ditukar akan ditolak, sama seperti dalam sistem exam.
+
+## Super Admin, Admin dan Permohonan Edit
+- **Super Admin**: semua kuasa, iaitu tetapan, import Excel, senarai staf, padam rekod, dan meluluskan atau menolak permohonan edit. Tetapkan dalam tab **TETAPAN** → `superadmin_emel` (emel anda), atau peranan `SUPERADMIN` dalam tab STAF.
+- **Admin**: boleh melihat semua laporan, status dan analisa, tetapi **tidak boleh** mengubah apa-apa. Tetapkan dalam `admin_emel`, atau peranan `ADMIN` dalam STAF.
+- Jika `superadmin_emel` kosong dan tiada staf berperanan SUPERADMIN, Admin bertindak sebagai Super Admin, sama seperti versi lama.
+- **Permohonan edit**: penilai tidak lagi boleh memadam penilaian sendiri. Dalam *Penilaian Saya Buat*, penilai tekan **Mohon edit** dan nyatakan sebab. Super Admin menerima emel dan notis dalam menu **Permohonan Edit**, kemudian meluluskan atau menolak. Bila diluluskan, penilai tekan **Edit sekarang** dan boleh menyimpan perubahan sekali sahaja. Permohonan direkod dalam tab **PERMOHONAN**.
+- Emel dihantar melalui Gmail akaun pemilik skrip. Kali pertama, Apps Script akan meminta kebenaran Gmail: jalankan `setup()` dan benarkan. Emel mungkin masuk ke folder Junk dalam Outlook MARA.

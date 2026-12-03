@@ -160,6 +160,11 @@ table{border-collapse:collapse;width:100%}
 .note{color:var(--mute);font-size:13px;margin:6px 0 0}
 .empty{color:var(--mute);padding:30px;text-align:center}
 .emptyCard{text-align:center;padding:40px 20px}.emptyCard svg{color:var(--line2);margin-bottom:10px}
+.nbadge{margin-left:auto;background:var(--redLt);color:#fff;font-size:11px;font-weight:800;border-radius:99px;padding:1px 8px}
+.bnav button{position:relative}.bnav .dot{position:absolute;top:6px;right:calc(50% - 16px);width:9px;height:9px;border-radius:50%;background:var(--redLt);border:2px solid #fff}
+.reqCard{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px;background:#fff}
+.reqCard .meta{color:var(--mute);font-size:13px}.reqCard blockquote{margin:8px 0;padding:8px 12px;background:var(--soft);border-radius:8px;font-size:14px}
+.reqForm{display:flex;flex-direction:column;gap:8px;padding:10px 0}
 /* borang */
 .locked{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px dashed var(--line2);border-radius:10px;background:var(--soft);color:var(--ink);font-weight:700;font-size:15px;min-height:46px}
 .locked svg{color:var(--mute);flex:none}
@@ -309,6 +314,8 @@ table{border-collapse:collapse;width:100%}
 
     <section class="view" id="v-buat" hidden></section>
 
+    <section class="view" id="v-permohonan" hidden></section>
+
     <section class="view" id="v-status" hidden></section>
 
     <section class="view" id="v-ringkasan" hidden></section>
@@ -371,7 +378,7 @@ table{border-collapse:collapse;width:100%}
       </div>
       <div class="card">
         <h3>Senarai staf &amp; akaun</h3>
-        <p class="note" style="margin:0 0 12px" id="sNote">Kata laluan pertama = nombor gaji. Peranan: <b>GURU</b> (laporan sendiri), <b>KU</b> (semua dalam unit), <b>KJ</b> (semua dalam jabatan), <b>ADMIN</b> (semua). "Nama lain" untuk ejaan berbeza dalam Excel lama, pisahkan dengan <b>;</b>.</p>
+        <p class="note" style="margin:0 0 12px" id="sNote">Kata laluan pertama = nombor gaji. Peranan: <b>GURU</b> (laporan sendiri), <b>KU</b> (semua dalam unit), <b>KJ</b> (semua dalam jabatan), <b>ADMIN</b> (lihat semua sahaja), <b>SUPERADMIN</b> (semua + tetapan). "Nama lain" untuk ejaan berbeza dalam Excel lama, pisahkan dengan <b>;</b>.</p>
         <div class="bar2">
           <input id="sQ" placeholder="Cari staf">
           <button id="sAdd">Tambah staf</button>
@@ -416,7 +423,7 @@ const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v)
 const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),3600)};
 const busyOn=v=>$("#busy").classList.toggle("on",v);
 
-let MODE="local",token=store.get("ppTok",null),ME=null,ALL=[],GIVEN=[],SUBJ={},STAF=[],CFG={},SEL="",cur={name:null,p:0},staffRows=[],xRows=null,xFile=null;
+let REQS=[],EDIT=null,MODE="local",token=store.get("ppTok",null),ME=null,ALL=[],GIVEN=[],SUBJ={},STAF=[],CFG={},SEL="",cur={name:null,p:0},staffRows=[],xRows=null,xFile=null;
 
 /* ======== API ======== */
 async function api(action,data={}){
@@ -466,7 +473,7 @@ async function boot(){
   busyOn(true);
   try{
     const r=await api("me");if(!r.ok){toast(r.error);return}
-    if(!ME||ME.emel!==r.user.emel)stF={jab:"",unit:"",st:"",q:""};ME=r.user;CFG=r.cfg;setCeLabel(CFG.ce,CFG.jenis);if(r.mode&&r.mode!==MODE){MODE=r.mode;applyMode()}STAF=r.staf;SUBJ=r.subj;ALL=prep(r.evals);GIVEN=prep(r.given);
+    if(!ME||ME.emel!==r.user.emel)stF={jab:"",unit:"",st:"",q:""};ME=r.user;CFG=r.cfg;setCeLabel(CFG.ce,CFG.jenis);if(r.mode&&r.mode!==MODE){MODE=r.mode;applyMode()}STAF=r.staf;SUBJ=r.subj;ALL=prep(r.evals);GIVEN=prep(r.given);REQS=r.reqs||[];
     if(ME.mustChange){openPass(true);return}
     const keys=[...new Set(ALL.map(e=>e.key))];const cfgKey=CFG.sesi+" "+CFG.ce;
     if(!keys.includes(SEL))SEL=keys.includes(cfgKey)?cfgKey:(keys.sort().pop()||cfgKey);
@@ -475,12 +482,13 @@ async function boot(){
     show("#app");buildTabs();renderAll();
   }catch(err){toast(err.message)}finally{busyOn(false)}
 }
-const isLead=()=>ME&&["ADMIN","KJ","KU"].includes(ME.peranan);
-const ROLE={ADMIN:"Admin",KJ:"Ketua Jabatan",KU:"Ketua Unit",GURU:"Guru"};
+const isLead=()=>ME&&["SUPERADMIN","ADMIN","KJ","KU"].includes(ME.peranan);
+const ROLE={SUPERADMIN:"Super Admin",ADMIN:"Admin (lihat sahaja)",KJ:"Ketua Jabatan",KU:"Ketua Unit",GURU:"Guru"};
 const skipJ=j=>(CFG.skipJab||[]).includes(j);
 const scopeStaf=()=>(isAdmin()?STAF:ME.peranan==="KJ"?STAF.filter(s=>s.jabatan===ME.jabatan):ME.peranan==="KU"?STAF.filter(s=>s.unit&&s.unit===ME.unit):[]).filter(s=>!skipJ(s.jabatan));
 const scopeTxt=()=>isAdmin()?"semua jabatan":ME.peranan==="KJ"?"Jabatan "+ME.jabatan:"Unit "+(ME.unit||"(belum ditetapkan)");
-const isAdmin=()=>ME&&ME.peranan==="ADMIN";
+const isAdmin=()=>ME&&(ME.peranan==="ADMIN"||ME.peranan==="SUPERADMIN");
+const isSuper=()=>ME&&ME.peranan==="SUPERADMIN";
 const EV=()=>ALL.filter(e=>e.key===SEL);
 const subjOf=e=>(e&&e.subjek)||SUBJ[e&&e.pensyarah]||"";
 const subjList=()=>(CFG.subjek&&CFG.subjek.length?CFG.subjek:[]);
@@ -492,20 +500,20 @@ const jabEvs=j=>EV().filter(e=>e.jabatan===j).sort((a,b)=>a.pensyarah.localeComp
 const sesiTxt=()=>SEL.split(" ").slice(0,-1).join(" ")||SEL;
 const ceTxt=()=>SEL.split(" ").pop();
 
-const IC={status:'<path d="M9 11l2 2 4-4"/><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 17h8"/>',saya:'<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',nilai:'<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',buat:'<path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/>',ringkasan:'<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>',jabatan:'<path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/>',individu:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',admin:'<circle cx="12" cy="12" r="3"/><path d="M12 1v3M12 20v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M1 12h3M20 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'};
+const IC={permohonan:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',status:'<path d="M9 11l2 2 4-4"/><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 17h8"/>',saya:'<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',nilai:'<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',buat:'<path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="9"/>',ringkasan:'<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>',jabatan:'<path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/>',individu:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',admin:'<circle cx="12" cy="12" r="3"/><path d="M12 1v3M12 20v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M1 12h3M20 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'};
 let TABS=[];
 function buildTabs(){
   TABS=[["saya","Laporan Saya","Saya"],["nilai","Nilai Pensyarah","Saya"],["buat","Penilaian Saya Buat","Saya"]];
   if(isLead())TABS.push(["status","Status Penilaian","Analisa"],["ringkasan","Ringkasan","Analisa"],["jabatan","Laporan Jabatan","Analisa"],["individu","Laporan Individu","Analisa"]);
-  if(isAdmin())TABS.push(["admin","Pentadbiran","Admin"]);
+  if(isSuper())TABS.push(["permohonan","Permohonan Edit","Admin"],["admin","Pentadbiran","Admin"]);
   const want=store.get("ppTab","saya");const tab=TABS.find(t=>t[0]===want)?want:"saya";
   let g="";const groups=TABS.some(x=>x[2]!=="Saya");
-  $("#tabs").innerHTML=TABS.map(t=>{const h=groups&&t[2]!==g?`<div class="nav-h">${t[2]}</div>`:"";g=t[2];return h+`<button role="tab" data-v="${t[0]}" aria-selected="${t[0]===tab}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[t[0]]}</svg>${t[1]}</button>`}).join("");
+  $("#tabs").innerHTML=TABS.map(t=>{const h=groups&&t[2]!==g?`<div class="nav-h">${t[2]}</div>`:"";g=t[2];const nb=t[0]==="permohonan"?pendingN():0;return h+`<button role="tab" data-v="${t[0]}" aria-selected="${t[0]===tab}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[t[0]]}</svg>${t[1]}${nb?`<span class="nbadge">${nb}</span>`:""}</button>`}).join("");
   buildBnav();
   goTab(tab,false);
   $$("[data-admin]").forEach(b=>b.hidden=!isAdmin());
 }
-const SHORT={saya:"Laporan",nilai:"Nilai",buat:"Sejarah",status:"Status",ringkasan:"Ringkasan",jabatan:"Jabatan",individu:"Individu",admin:"Admin"};
+const SHORT={permohonan:"Permohonan",saya:"Laporan",nilai:"Nilai",buat:"Sejarah",status:"Status",ringkasan:"Ringkasan",jabatan:"Jabatan",individu:"Individu",admin:"Admin"};
 const svgI=(k,w)=>`<svg width="${w||18}" height="${w||18}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
 let PRIMARY=[];
 function buildBnav(){
@@ -513,8 +521,8 @@ function buildBnav(){
   PRIMARY=keys.length<=4?keys:(isLead()?["saya","nilai","status","ringkasan"]:keys.slice(0,4));
   const more=keys.filter(k=>!PRIMARY.includes(k));
   $("#bnav").innerHTML=PRIMARY.map(k=>`<button data-v="${k}" aria-selected="false">${svgI(k,22)}<span>${SHORT[k]}</span></button>`).join("")+
-    `<button data-more="1" aria-selected="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>Lagi</span></button>`;
-  $("#sheet").innerHTML=(more.length?`<h4>Menu</h4>`+more.map(k=>`<button data-v="${k}" aria-selected="false">${svgI(k,20)}${esc(TABS.find(t=>t[0]===k)[1])}</button>`).join("")+"<hr>":"")+
+    `<button data-more="1" aria-selected="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>Lagi</span>${pendingN()?`<i class="dot"></i>`:""}</button>`;
+  $("#sheet").innerHTML=(more.length?`<h4>Menu</h4>`+more.map(k=>`<button data-v="${k}" aria-selected="false">${svgI(k,20)}${esc(TABS.find(t=>t[0]===k)[1])}${k==="permohonan"&&pendingN()?`<span class="nbadge">${pendingN()}</span>`:""}</button>`).join("")+"<hr>":"")+
     `<h4>${esc(ME.nama)}</h4><button data-act="pass">${svgI("admin",20).replace(IC.admin,'<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3 21 2M16 7l3 3M18 5l3 3"/>')}Tukar kata laluan</button><button data-act="out" class="danger"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Log keluar</button>`;
 }
 const sheet=on=>{$("#sheet").classList.toggle("on",on);$("#scrim").classList.toggle("on",on)};
@@ -541,6 +549,7 @@ function renderAll(){
     const js=jabs();const keepJ=$("#jSel").value;$("#jSel").innerHTML=js.map(j=>`<option>${esc(j)}</option>`).join("");if(js.includes(keepJ))$("#jSel").value=keepJ;
     const keepI=$("#iJab").value;$("#iJab").innerHTML=(js.length>1?`<option value="">Semua jabatan</option>`:"")+js.map(j=>`<option>${esc(j)}</option>`).join("");if(js.includes(keepI))$("#iJab").value=keepI;
     renderStatus();renderSum();renderJab();renderList();
+    if(isSuper())renderReq();
   }
   if(isAdmin()){$("#cSesi").value=CFG.sesi||"";$("#cCe").value=CFG.ce||"";$("#cJenis").value=CFG.jenis||"";$("#cSkip").value=(CFG.skipJab||[]).join("; ");$("#cBuka").checked=!!CFG.buka;$("#cSubj").value=subjList().join("\n")}
 }
@@ -564,11 +573,13 @@ function renderSaya(){
 let draft=store.get("ppDraft",{});
 function renderNilai(){
   const el=$("#v-nilai");
-  if(!CFG.buka){el.innerHTML=`<div class="card"><h3>Borang penilaian ditutup</h3><p class="note">Admin akan membuka borang bagi sesi penilaian seterusnya.</p></div>`;return}
+  const ED=EDIT;
+  if(!CFG.buka&&!ED){el.innerHTML=`<div class="card"><h3>Borang penilaian ditutup</h3><p class="note">Admin akan membuka borang bagi sesi penilaian seterusnya.</p></div>`;return}
   const jl=[...new Set(STAF.map(s=>s.jabatan))].filter(j=>j&&!skipJ(j)).sort();
   const kelas=[...new Set(ALL.map(e=>e.kelas).flatMap(k=>k.split(" / ")))].filter(Boolean).sort();
   el.innerHTML=`<form id="nf" novalidate>
-  <div class="card"><h3>Borang Penilaian Pensyarah · ${esc(CFG.sesi)} ${esc(CFG.ce)}</h3>
+  ${ED?`<div class="done" style="background:#FDF1DE;border-color:#F1D3A4;color:#6b4206"><b>Mod edit:</b> anda sedang mengedit penilaian untuk <b>${esc(ED.pensyarah)}</b> (${esc(ED.kelas)}) yang telah diluluskan oleh Super Admin. Simpan sekali sahaja.</div>`:""}
+  <div class="card"><h3>${ED?"Edit Penilaian":"Borang Penilaian Pensyarah"} · ${esc(ED?ED.sesi+" "+ED.ce:CFG.sesi+" "+CFG.ce)}</h3>
   <div class="fhead">
     <label class="fld">Jabatan pensyarah<select id="nJab"><option value="">— pilih —</option>${jl.map(j=>`<option>${esc(j)}</option>`).join("")}</select></label>
     <label class="fld">Nama pensyarah dinilai<select id="nNama"><option value="">— pilih jabatan dahulu —</option></select></label>
@@ -579,18 +590,23 @@ function renderNilai(){
   </div><p class="note">Nama penilai dikunci kepada akaun anda dan anda tidak boleh menilai diri sendiri. Skala 1 (paling rendah) hingga 5 (paling tinggi).</p></div>
   ${ASPEK.map(a=>`<div class="aspH"><span>${esc(a[0])}</span><small>Kriteria ${a[1]+1}–${a[2]}</small></div><div class="items">${ITEMS.slice(a[1],a[2]).map((t,k)=>{const i=a[1]+k;return `<div class="it" id="it${i}"><span>${i+1}</span><span>${esc(t)}</span><div class="rate" role="radiogroup" aria-label="Kriteria ${i+1}">${[1,2,3,4,5].map(v=>`<label><input type="radio" name="s${i}" value="${v}"><span>${v}</span></label>`).join("")}</div></div>`}).join("")}</div>`).join("")}
   <div class="card" style="margin-top:18px"><label class="fld">Amalan terbaik di dalam kelas / pengajaran<textarea id="nAm" rows="3"></textarea></label><label class="fld" style="margin:0">Aspek yang memerlukan penambahbaikan<textarea id="nPb" rows="3"></textarea></label></div>
-  <div class="sticky"><button class="red" id="nGo">Hantar penilaian</button><span class="prog" id="nProg"></span><button type="button" id="nReset">Kosongkan borang</button></div>
+  <div class="sticky"><button class="red" id="nGo">${ED?"Simpan perubahan":"Hantar penilaian"}</button><span class="prog" id="nProg"></span><button type="button" id="nReset">${ED?"Batal edit":"Kosongkan borang"}</button></div>
   </form>`;
   const f=$("#nf");
   const fillNama=()=>{const j=$("#nJab").value;$("#nNama").innerHTML=`<option value="">— pilih —</option>`+STAF.filter(s=>s.jabatan===j&&s.nama!==ME.nama).sort((a,b)=>a.nama.localeCompare(b.nama)).map(s=>`<option>${esc(s.nama)}</option>`).join("")};
+  const src=ED?{jab:ED.jabatan,nama:ED.pensyarah,sub:subjOf(ED),kelas:ED.kelas,jaw:ED.jawatan,am:ED.amalan,pb:ED.pb,sk:ED.sk}:draft;
+  if(ED){if(![...$("#nJab").options].some(o=>o.value===ED.jabatan))$("#nJab").insertAdjacentHTML("beforeend",`<option>${esc(ED.jabatan)}</option>`);
+    if(ED.jawatan&&![...$("#nJaw").options].some(o=>o.value===ED.jawatan))$("#nJaw").insertAdjacentHTML("beforeend",`<option>${esc(ED.jawatan)}</option>`);
+    const sb=subjOf(ED);if(sb&&![...$("#nSub").options].some(o=>o.value===sb))$("#nSub").insertAdjacentHTML("beforeend",`<option>${esc(sb)}</option>`)}
   $("#nJab").onchange=()=>{fillNama();saveDraft()};
   $("#nNama").addEventListener("change",()=>{const sj=SUBJ[$("#nNama").value];if(sj&&subjList().includes(sj))$("#nSub").value=sj});
-  // pulihkan draf
-  if(draft.jab){$("#nJab").value=draft.jab;fillNama();$("#nNama").value=draft.nama||""}
-  $("#nKelas").value=draft.kelas||"";if(draft.sub)$("#nSub").value=draft.sub;$("#nJaw").value=draft.jaw||"";$("#nAm").value=draft.am||"";$("#nPb").value=draft.pb||"";
-  (draft.sk||[]).forEach((v,i)=>{if(v){const r=f.querySelector(`input[name=s${i}][value="${v}"]`);if(r)r.checked=true}});
-  f.oninput=saveDraft;f.onchange=saveDraft;prog();
-  $("#nReset").onclick=()=>{draft={};store.del("ppDraft");renderNilai()};
+  // pulihkan draf / data asal (mod edit)
+  if(src.jab){$("#nJab").value=src.jab;fillNama();if(ED&&![...$("#nNama").options].some(o=>o.value===ED.pensyarah))$("#nNama").insertAdjacentHTML("beforeend",`<option>${esc(ED.pensyarah)}</option>`);$("#nNama").value=src.nama||""}
+  $("#nKelas").value=src.kelas||"";if(src.sub)$("#nSub").value=src.sub;$("#nJaw").value=src.jaw||"";$("#nAm").value=src.am||"";$("#nPb").value=src.pb||"";
+  (src.sk||[]).forEach((v,i)=>{if(v){const r=f.querySelector(`input[name=s${i}][value="${v}"]`);if(r)r.checked=true}});
+  if(ED){$("#nJab").disabled=true;$("#nNama").disabled=true}
+  f.oninput=f.onchange=()=>{if(ED)prog();else saveDraft()};prog();
+  $("#nReset").onclick=()=>{if(ED){EDIT=null;renderNilai();goTab("buat");return}draft={};store.del("ppDraft");renderNilai()};
   f.onsubmit=async e=>{
     e.preventDefault();
     const d=collect();$$(".it.miss").forEach(x=>x.classList.remove("miss"));
@@ -598,10 +614,11 @@ function renderNilai(){
     if(!d.pensyarah||!d.subjek||!d.kelas||!d.jawatan){toast("Sila pilih pensyarah, subjek, kelas dan jawatan anda.");$("#nJab").scrollIntoView({block:"center"});return}
     if(miss.length){miss.forEach(i=>$("#it"+i).classList.add("miss"));$("#it"+miss[0]).scrollIntoView({block:"center"});toast(`${miss.length} kriteria belum diisi`);return}
     busyOn(true);
-    try{const r=await api("submitEval",{data:d});if(!r.ok){toast(r.error);return}
+    try{const r=await api("submitEval",ED?{data:d,editId:ED.id}:{data:d});if(!r.ok){toast(r.error);return}
+      if(ED){EDIT=null;toast("Perubahan disimpan");await boot();goTab("buat");window.scrollTo(0,0);return}
       draft={};store.del("ppDraft");toast("Penilaian dihantar. Terima kasih!");
       await boot();
-      $("#v-nilai").insertAdjacentHTML("afterbegin",`<div class="done"><b>Penilaian untuk ${esc(d.pensyarah)} telah dihantar.</b> Anda boleh lihat atau padam (semasa borang dibuka) di tab "Penilaian Saya Buat".</div>`);
+      $("#v-nilai").insertAdjacentHTML("afterbegin",`<div class="done"><b>Penilaian untuk ${esc(d.pensyarah)} telah dihantar.</b> Anda boleh lihat penilaian ini, atau mohon edit jika tersilap, di tab "Penilaian Saya Buat".</div>`);
       window.scrollTo(0,0);
     }catch(err){toast(err.message)}finally{busyOn(false)}
   };
@@ -612,14 +629,44 @@ function prog(){const n=collect().sk.filter(Boolean).length;$("#nProg").innerHTM
 function saveDraft(){const d=collect();draft={jab:$("#nJab").value,nama:d.pensyarah,sub:d.subjek,kelas:$("#nKelas").value,jaw:d.jawatan,am:d.amalan,pb:d.pb,sk:d.sk};store.set("ppDraft",draft);prog()}
 
 /* ======== PENILAIAN SAYA BUAT ======== */
+const pendingN=()=>isSuper()?REQS.filter(r=>r.status==="MENUNGGU").length:0;
+const lastReq=id=>REQS.filter(r=>r.eval_id===id).sort((a,b)=>String(b.masa).localeCompare(String(a.masa)))[0];
+const fmtD=t=>{const d=new Date(t);return isNaN(d)?"":d.toLocaleDateString("ms-MY")};
 function renderBuat(){
   const g=GIVEN.slice().sort((a,b)=>b.ts-a.ts);
-  $("#v-buat").innerHTML=`<div class="card"><h3>Penilaian yang anda hantar</h3>${g.length?`<div class="scroll"><table class="tbl"><thead><tr><th>Tarikh</th><th>Pensyarah</th><th>Kelas</th><th>Sesi</th><th class="num">Min</th><th></th></tr></thead><tbody>${g.map(e=>`<tr><td>${esc(new Date(e.ts).toLocaleDateString("ms-MY"))}</td><td>${esc(e.pensyarah)}</td><td>${esc(e.kelas)}</td><td>${esc(e.key)}</td><td class="num"><b>${f2(e.min)}</b></td><td>${CFG.buka&&e.key===CFG.sesi+" "+CFG.ce?`<button class="danger" data-del="${esc(e.id)}">Padam</button>`:""}</td></tr>`).join("")}</tbody></table></div>`:`<p class="empty">Anda belum menghantar sebarang penilaian melalui sistem.</p>`}
-  <p class="note">Silap isi? Padam rekod dan isi semula borang selagi borang masih dibuka.</p></div>`;
-  $("#v-buat").onclick=async e=>{const b=e.target.closest("button[data-del]");if(!b)return;
-    if(b.dataset.c!=="1"){b.dataset.c="1";b.textContent="Pasti padam?";return}
-    busyOn(true);try{const r=await api("deleteOwn",{id:b.dataset.del});if(!r.ok)toast(r.error);else{toast("Rekod dipadam");await boot()}}catch(err){toast(err.message)}finally{busyOn(false)}};
+  const act=e=>{const r=lastReq(e.id);
+    if(r&&r.status==="MENUNGGU")return `<span class="pill p1">Menunggu kelulusan</span>`;
+    if(r&&r.status==="LULUS")return `<button class="red" data-edit="${esc(e.id)}">Edit sekarang</button>`;
+    return (r&&r.status==="DITOLAK"?`<span class="pill p0" title="${esc(r.catatan)}">Ditolak</span> `:"")+(r&&r.status==="SELESAI"?`<span class="pill p2">Diedit</span> `:"")+`<button data-req="${esc(e.id)}">Mohon edit</button>`};
+  $("#v-buat").innerHTML=`<div class="card"><h3>Penilaian yang anda hantar</h3>${g.length?`<div class="scroll"><table class="tbl stack"><thead><tr><th>Tarikh</th><th>Pensyarah</th><th>Kelas</th><th>Sesi</th><th class="num">Min</th><th></th></tr></thead><tbody>${g.map(e=>{const r=lastReq(e.id);return `<tr><td>${esc(fmtD(e.ts))}</td><td><b>${esc(e.pensyarah)}</b>${e.diedit?`<br><small style="color:var(--mute)">diedit ${esc(fmtD(e.diedit))}</small>`:""}</td><td data-k="Kelas">${esc(e.kelas)}</td><td data-k="Sesi">${esc(e.key)}</td><td class="num" data-k="Min"><b>${f2(e.min)}</b></td><td style="white-space:nowrap">${act(e)}</td></tr>${r&&r.status==="DITOLAK"&&r.catatan?`<tr><td></td><td colspan="5"><small style="color:var(--terra)">Catatan Super Admin: ${esc(r.catatan)}</small></td></tr>`:""}<tr class="reqRow" data-for="${esc(e.id)}" hidden><td></td><td colspan="5"><div class="reqForm"><label class="fld" style="margin:0">Sebab mohon edit (contoh: tersilap pilih skor kriteria 10)<textarea rows="2" maxlength="1000"></textarea></label><div class="bar2" style="margin:0"><button class="pri" data-send="${esc(e.id)}">Hantar permohonan</button><button data-cancel="${esc(e.id)}">Batal</button></div></div></td></tr>`}).join("")}</tbody></table></div>`:`<p class="empty">Anda belum menghantar sebarang penilaian melalui sistem.</p>`}
+  <p class="note">Tersilap isi? Tekan <b>Mohon edit</b> dan nyatakan sebabnya. Permohonan dihantar kepada Super Admin. Selepas diluluskan, butang <b>Edit sekarang</b> akan muncul.</p></div>`;
+  $("#v-buat").onclick=async e=>{
+    const rq=e.target.closest("[data-req]"),cn=e.target.closest("[data-cancel]"),sd=e.target.closest("[data-send]"),ed=e.target.closest("[data-edit]");
+    const row=id=>$(`#v-buat tr.reqRow[data-for="${CSS.escape(id)}"]`);
+    if(rq){const r=row(rq.dataset.req);r.hidden=false;r.querySelector("textarea").focus();return}
+    if(cn){row(cn.dataset.cancel).hidden=true;return}
+    if(sd){const id=sd.dataset.send,t=row(id).querySelector("textarea").value.trim();if(t.length<5){toast("Sila nyatakan sebab permohonan.");return}
+      busyOn(true);try{const r=await api("requestEdit",{id,sebab:t});if(!r.ok){toast(r.error);return}toast("Permohonan dihantar kepada Super Admin");await boot();goTab("buat")}catch(err){toast(err.message)}finally{busyOn(false)}return}
+    if(ed){EDIT=GIVEN.find(x=>x.id===ed.dataset.edit)||null;if(EDIT){renderNilai();goTab("nilai");window.scrollTo(0,0)}}
+  };
 }
+function renderReq(){
+  const pend=REQS.filter(r=>r.status==="MENUNGGU").sort((a,b)=>String(a.masa).localeCompare(String(b.masa)));
+  const hist=REQS.filter(r=>r.status!=="MENUNGGU").sort((a,b)=>String(b.masa_keputusan||b.masa).localeCompare(String(a.masa_keputusan||a.masa))).slice(0,60);
+  const lab={LULUS:["Diluluskan","p2"],DITOLAK:["Ditolak","p0"],SELESAI:["Selesai diedit","p2"]};
+  $("#v-permohonan").innerHTML=`<div class="card"><h3>Menunggu keputusan (${pend.length})</h3>
+  ${pend.length?pend.map(r=>`<div class="reqCard"><div><b>${esc(r.penilai)}</b> mohon edit penilaian untuk <b>${esc(r.pensyarah)}</b> (${esc(r.kelas)})</div><div class="meta">${esc(r.sesi_ce)} · dihantar ${esc(fmtD(r.masa))}</div><blockquote>${esc(r.sebab)}</blockquote>
+    <div class="bar2" style="margin:0"><input data-note="${esc(r.id)}" placeholder="Catatan kepada penilai (pilihan)" style="flex:1 1 220px"><button class="pri" data-ok="${esc(r.id)}">Luluskan</button><button class="danger" data-no="${esc(r.id)}">Tolak</button></div></div>`).join(""):`<p class="empty">Tiada permohonan baharu.</p>`}
+  <p class="note">Bila diluluskan, penilai boleh mengedit penilaian itu sekali sahaja. Penilai dimaklumkan melalui emel dan dalam sistem.</p></div>
+  <div class="card"><h3>Sejarah permohonan</h3>${hist.length?`<div class="scroll"><table class="tbl stack"><thead><tr><th>Tarikh</th><th>Penilai</th><th>Pensyarah</th><th>Sebab</th><th>Keputusan</th></tr></thead><tbody>${hist.map(r=>`<tr><td>${esc(fmtD(r.masa))}</td><td><b>${esc(r.penilai)}</b></td><td data-k="Pensyarah">${esc(r.pensyarah)} (${esc(r.kelas)})</td><td data-k="Sebab">${esc(r.sebab)}</td><td><span class="pill ${(lab[r.status]||["",""])[1]}">${esc((lab[r.status]||[r.status])[0])}</span>${r.catatan?`<br><small style="color:var(--mute)">${esc(r.catatan)}</small>`:""}</td></tr>`).join("")}</tbody></table></div>`:`<p class="empty">Belum ada sejarah.</p>`}</div>`;
+}
+$("#v-permohonan").addEventListener("click",async e=>{
+  const ok=e.target.closest("[data-ok]"),no=e.target.closest("[data-no]");if(!ok&&!no)return;
+  const id=(ok||no).dataset.ok||(ok||no).dataset.no;
+  if(no&&no.dataset.c!=="1"){no.dataset.c="1";no.textContent="Pasti tolak?";return}
+  const note=$(`#v-permohonan input[data-note="${CSS.escape(id)}"]`).value;
+  busyOn(true);try{const r=await api("decideReq",{id,lulus:!!ok,catatan:note});if(!r.ok){toast(r.error);return}toast(ok?"Permohonan diluluskan":"Permohonan ditolak");await boot();goTab("permohonan")}catch(err){toast(err.message)}finally{busyOn(false)}
+});
 
 /* ======== STATUS PENILAIAN ======== */
 let stF={jab:"",unit:"",st:"",q:""};
@@ -730,8 +777,8 @@ function renderInd(){
   $("#pTabs").innerHTML=l.evs.map((e,i)=>`<button data-p="${i}" aria-pressed="${i===cur.p}">Penilai ${e.p} · ${esc(e.penilai.split(" ").slice(0,3).join(" "))}</button>`).join("");
   const e=l.evs[cur.p];
   $("#iPrev").innerHTML=indHTML(e);
-  $("#iAdm").innerHTML=isAdmin()?`<span class="note">Sumber: ${esc(e.sumber==="SISTEM"?"diisi dalam sistem":"import Excel")}${e.emel_penilai?" · "+esc(e.emel_penilai):""}</span> <button class="danger" id="aDel">Padam rekod ini</button>`:"";
-  if(isAdmin())$("#aDel").onclick=async ev=>{const b=ev.currentTarget;if(b.dataset.c!=="1"){b.dataset.c="1";b.textContent="Klik sekali lagi untuk padam";return}
+  $("#iAdm").innerHTML=isSuper()?`<span class="note">Sumber: ${esc(e.sumber==="SISTEM"?"diisi dalam sistem":"import Excel")}${e.emel_penilai?" · "+esc(e.emel_penilai):""}</span> <button class="danger" id="aDel">Padam rekod ini</button>`:"";
+  if(isSuper())$("#aDel").onclick=async ev=>{const b=ev.currentTarget;if(b.dataset.c!=="1"){b.dataset.c="1";b.textContent="Klik sekali lagi untuk padam";return}
     busyOn(true);try{const r=await api("deleteEval",{id:e.id});if(!r.ok)toast(r.error);else{toast("Rekod dipadam");await boot()}}catch(err){toast(err.message)}finally{busyOn(false)}};
 }
 function indHTML(e){
@@ -879,7 +926,7 @@ function renderStaf(){
     <td><input data-k="jabatan" value="${esc(s.jabatan)}" list="jabL" style="min-width:120px"></td>
     <td><input data-k="unit" value="${esc(s.unit||"")}" list="unitL" style="min-width:150px"></td>
     ${EX?`<td style="min-width:190px;font-size:12.5px">${s.examAda||s.examPeranan?esc(s.examPeranan||"—"):`<span class="pill p0">${clean(s.emel)?"tiada akaun":"tiada emel"}</span>`}</td>`:`<td><input data-k="no_gaji" value="${esc(s.no_gaji)}" style="width:100px"></td>
-    <td><select data-k="peranan">${["GURU","KU","KJ","ADMIN"].map(p=>`<option ${p===s.peranan?"selected":""}>${p}</option>`).join("")}</select></td>`}
+    <td><select data-k="peranan">${["GURU","KU","KJ","ADMIN","SUPERADMIN"].map(p=>`<option ${p===s.peranan?"selected":""}>${p}</option>`).join("")}</select></td>`}
     <td><select data-k="subjek" style="min-width:200px">${subjOpts(s.subjek,"—")}</select></td>
     <td><input data-k="nama_lain" value="${esc(s.nama_lain)}" style="min-width:140px"></td>
     <td><input data-k="aktif" type="checkbox" ${s.aktif!==false?"checked":""} style="width:20px;height:20px"></td>
