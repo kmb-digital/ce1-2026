@@ -523,10 +523,18 @@ function readTable_(name) {
 function readStaf_() {
   return readTable_('STAF').map(s => ({
     emel: String(s.emel || '').trim().toLowerCase(), nama: norm_(s.nama).toUpperCase(), jabatan: jab_(s.jabatan),
-    no_gaji: String(s.no_gaji == null ? '' : s.no_gaji).trim(), peranan: String(s.peranan || 'GURU').toUpperCase().trim() || 'GURU',
+    no_gaji: String(s.no_gaji == null ? '' : s.no_gaji).trim(), peranan: peranan_(s.peranan),
     subjek: norm_(s.subjek).toUpperCase(), unit: norm_(s.unit).toUpperCase(), nama_lain: String(s.nama_lain || ''), aktif: s.aktif === '' ? true : yes_(s.aktif),
     salt: String(s.salt || ''), hash: String(s.hash || ''), mesti_tukar: s.mesti_tukar === '' ? true : yes_(s.mesti_tukar)
   })).filter(s => s.nama);
+}
+// Terima juga kod Sistem Peperiksaan: KETUA_JABATAN → KJ, KETUA_UNIT → KU (boleh ada beberapa, dipisah koma)
+function peranan_(v) {
+  const L = String(v || '').toUpperCase().split(/[,;\/]+/).map(x => x.trim()).filter(Boolean);
+  if (L.indexOf('ADMIN') >= 0) return 'ADMIN';
+  if (L.indexOf('KJ') >= 0 || L.indexOf('KETUA_JABATAN') >= 0 || L.indexOf('KETUA JABATAN') >= 0) return 'KJ';
+  if (L.indexOf('KU') >= 0 || L.indexOf('KETUA_UNIT') >= 0 || L.indexOf('KETUA UNIT') >= 0) return 'KU';
+  return 'GURU';
 }
 function strip_(s) { const o = Object.assign({}, s); delete o.salt; delete o.hash; o.adaKataLaluan = !!s.hash; return o; }
 
