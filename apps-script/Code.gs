@@ -356,6 +356,7 @@ function submitEval_(user, d) {
   const target = staf.find(s => s.nama === norm_(d.pensyarah).toUpperCase());
   if (!target) return { ok: false, error: 'Pensyarah tidak dijumpai dalam senarai staf.' };
   if (target.nama === user.nama) return { ok: false, error: 'Anda tidak boleh menilai diri sendiri.' };
+  if (cfg.skipJab.indexOf(target.jabatan) >= 0) return { ok: false, error: 'Jabatan ' + target.jabatan + ' tidak dinilai.' };
   const sk = (d.sk || []).map(Number);
   if (sk.length !== N_ITEM || sk.some(x => !(x >= 1 && x <= 5))) return { ok: false, error: 'Sila isi skor 1–5 untuk semua 30 kriteria.' };
   if (!norm_(d.kelas)) return { ok: false, error: 'Sila isi kelas.' };
@@ -483,6 +484,7 @@ function saveStaf_(admin, rows) {
 function setCfg_(admin, c) {
   const map = { sesi: norm_(c.sesi).toUpperCase(), ce: norm_(c.ce).toUpperCase(), borang_buka: c.buka ? 'YA' : 'TIDAK' };
   if (c.jenis != null) map.jenis_ce = norm_(c.jenis) || 'Pencerapan';
+  if (Array.isArray(c.skipJab)) map.jabatan_tidak_dinilai = c.skipJab.map(x => norm_(x).toUpperCase()).filter(Boolean).join(';');
   if (Array.isArray(c.subjekList)) {
     const list = c.subjekList.map(x => norm_(x).toUpperCase()).filter(Boolean);
     map.senarai_subjek = list.filter((x, i) => list.indexOf(x) === i).join(';');
@@ -596,7 +598,9 @@ function cfg_() {
   const o = {};
   readTable_('TETAPAN').forEach(r => o[r.kunci] = r.nilai);
   const list = String(o.senarai_subjek || '').split(/[;\n]/).map(x => norm_(x).toUpperCase()).filter(Boolean);
-  return { sesi: String(o.sesi || '').toUpperCase(), ce: String(o.ce || '').toUpperCase(), jenis: norm_(o.jenis_ce || 'Pencerapan'), buka: yes_(o.borang_buka), subjek: list.length ? list : SUBJEK_LALAI };
+  // Jabatan yang tidak dinilai (contoh: PENGURUSAN) — tidak keluar dalam borang dan Status Penilaian
+  const skip = String(o.jabatan_tidak_dinilai == null ? 'PENGURUSAN' : o.jabatan_tidak_dinilai).split(/[;,\n]/).map(x => norm_(x).toUpperCase()).filter(Boolean);
+  return { skipJab: skip, sesi: String(o.sesi || '').toUpperCase(), ce: String(o.ce || '').toUpperCase(), jenis: norm_(o.jenis_ce || 'Pencerapan'), buka: yes_(o.borang_buka), subjek: list.length ? list : SUBJEK_LALAI };
 }
 
 function folder_() {

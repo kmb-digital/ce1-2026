@@ -303,6 +303,7 @@ table{border-collapse:collapse;width:100%}
           <label>Sesi aktif<input id="cSesi" placeholder="JUN-DIS 2026"></label>
           <label>Kitaran (CE)<input id="cCe" placeholder="CE-1" style="width:110px"></label>
           <label>Jenis penilaian<input id="cJenis" placeholder="Pencerapan" style="width:150px"></label>
+          <label>Jabatan tidak dinilai<input id="cSkip" placeholder="PENGURUSAN" style="width:220px" title="Pisahkan dengan ;"></label>
           <label class="toggle" style="color:var(--ink);flex-direction:row"><input type="checkbox" id="cBuka"> Borang dibuka untuk diisi</label>
           <button class="pri" id="cSave">Simpan tetapan</button>
         </div>
@@ -433,7 +434,8 @@ async function boot(){
 }
 const isLead=()=>ME&&["ADMIN","KJ","KU"].includes(ME.peranan);
 const ROLE={ADMIN:"Admin",KJ:"Ketua Jabatan",KU:"Ketua Unit",GURU:"Guru"};
-const scopeStaf=()=>isAdmin()?STAF:ME.peranan==="KJ"?STAF.filter(s=>s.jabatan===ME.jabatan):ME.peranan==="KU"?STAF.filter(s=>s.unit&&s.unit===ME.unit):[];
+const skipJ=j=>(CFG.skipJab||[]).includes(j);
+const scopeStaf=()=>(isAdmin()?STAF:ME.peranan==="KJ"?STAF.filter(s=>s.jabatan===ME.jabatan):ME.peranan==="KU"?STAF.filter(s=>s.unit&&s.unit===ME.unit):[]).filter(s=>!skipJ(s.jabatan));
 const scopeTxt=()=>isAdmin()?"semua jabatan":ME.peranan==="KJ"?"Jabatan "+ME.jabatan:"Unit "+(ME.unit||"(belum ditetapkan)");
 const isAdmin=()=>ME&&ME.peranan==="ADMIN";
 const EV=()=>ALL.filter(e=>e.key===SEL);
@@ -478,7 +480,7 @@ function renderAll(){
     const keepI=$("#iJab").value;$("#iJab").innerHTML=(js.length>1?`<option value="">Semua jabatan</option>`:"")+js.map(j=>`<option>${esc(j)}</option>`).join("");if(js.includes(keepI))$("#iJab").value=keepI;
     renderStatus();renderSum();renderJab();renderList();
   }
-  if(isAdmin()){$("#cSesi").value=CFG.sesi||"";$("#cCe").value=CFG.ce||"";$("#cJenis").value=CFG.jenis||"";$("#cBuka").checked=!!CFG.buka;$("#cSubj").value=subjList().join("\n")}
+  if(isAdmin()){$("#cSesi").value=CFG.sesi||"";$("#cCe").value=CFG.ce||"";$("#cJenis").value=CFG.jenis||"";$("#cSkip").value=(CFG.skipJab||[]).join("; ");$("#cBuka").checked=!!CFG.buka;$("#cSubj").value=subjList().join("\n")}
 }
 
 /* ======== LAPORAN SAYA ======== */
@@ -501,7 +503,7 @@ let draft=store.get("ppDraft",{});
 function renderNilai(){
   const el=$("#v-nilai");
   if(!CFG.buka){el.innerHTML=`<div class="card"><h3>Borang penilaian ditutup</h3><p class="note">Admin akan membuka borang bagi sesi penilaian seterusnya.</p></div>`;return}
-  const jl=[...new Set(STAF.map(s=>s.jabatan))].filter(Boolean).sort();
+  const jl=[...new Set(STAF.map(s=>s.jabatan))].filter(j=>j&&!skipJ(j)).sort();
   const kelas=[...new Set(ALL.map(e=>e.kelas).flatMap(k=>k.split(" / ")))].filter(Boolean).sort();
   el.innerHTML=`<form id="nf" novalidate>
   <div class="card"><h3>Borang Penilaian Pensyarah · ${esc(CFG.sesi)} ${esc(CFG.ce)}</h3>
@@ -752,7 +754,7 @@ $("#iPdf").onclick=()=>{const l=lect().find(x=>x.nama===cur.name);if(l)saveFile(
 $("#iPdfJab").onclick=()=>{const j=$("#iJab").value;const list=lect().filter(l=>!j||l.jab===j).flatMap(l=>l.evs);if(list.length)saveFile(`Analisa_Individu_${fn(j||"SEMUA")}_${tag()}.pdf`,indDoc(list).output("blob"))};
 
 /* ======== ADMIN ======== */
-$("#cSave").onclick=async()=>{busyOn(true);try{const r=await api("setCfg",{cfg:{sesi:$("#cSesi").value,ce:$("#cCe").value,jenis:$("#cJenis").value,buka:$("#cBuka").checked,subjekList:$("#cSubj").value.split(/\n/).map(up).filter(Boolean)}});if(!r.ok)toast(r.error);else{toast("Tetapan disimpan");await boot()}}catch(err){toast(err.message)}finally{busyOn(false)}};
+$("#cSave").onclick=async()=>{busyOn(true);try{const r=await api("setCfg",{cfg:{sesi:$("#cSesi").value,ce:$("#cCe").value,jenis:$("#cJenis").value,skipJab:$("#cSkip").value.split(/[;,]/).map(up).filter(Boolean),buka:$("#cBuka").checked,subjekList:$("#cSubj").value.split(/\n/).map(up).filter(Boolean)}});if(!r.ok)toast(r.error);else{toast("Tetapan disimpan");await boot()}}catch(err){toast(err.message)}finally{busyOn(false)}};
 
 function parseXlsx(wb){
   const ws=wb.Sheets[wb.SheetNames[0]];
