@@ -106,6 +106,7 @@ function handle_(req) {
     case 'resetPass': return resetPass_(user, req.emel);
     case 'deleteEval': return deleteEval_(user, req.id, true);
     case 'setCfg': return setCfg_(user, req.cfg);
+    case 'setPeta': return setPeta_(user, req.peta);
   }
   return { ok: false, error: 'Tindakan tidak dikenali.' };
 }
@@ -157,7 +158,7 @@ function userFromExam_(emel, r) {
   const peranan = admins_().indexOf(emel) >= 0 ? 'ADMIN' : roles.indexOf('KETUA_JABATAN') >= 0 ? 'KJ' : roles.indexOf('KETUA_UNIT') >= 0 ? 'KU' : 'GURU';
   return {
     emel: emel, nama: ce ? ce.nama : norm_(r.NAMA).toUpperCase(),
-    jabatan: (ce && ce.jabatan) || norm_(r.JABATAN).toUpperCase(), unit: (ce && ce.unit) || norm_(r.UNIT).toUpperCase(),
+    jabatan: (ce && ce.jabatan) || jab_(r.JABATAN), unit: (ce && ce.unit) || norm_(r.UNIT).toUpperCase(),
     peranan: peranan, mustChange: String(r.PERLU_TUKAR).trim().toUpperCase() === 'YA', dalamStaf: !!ce
   };
 }
@@ -253,6 +254,43 @@ function hash_(salt, pass) {
   return Utilities.base64Encode(d);
 }
 
+/* ===== Seragamkan nama jabatan =====
+ * TETAPAN kunci "peta_jabatan" = NAMA LAMA=>NAMA BAHARU; ... Digunakan setiap kali data dibaca dan diimport,
+ * jadi data asal tidak diubah dan Excel lama/baharu terus ikut nama yang seragam. */
+let PETA_ = null;
+function peta_() {
+  if (PETA_) return PETA_;
+  const o = {};
+  readTable_('TETAPAN').forEach(r => { if (r.kunci === 'peta_jabatan') String(r.nilai || '').split(';').forEach(x => {
+    const p = x.split('=>'); if (p.length === 2 && norm_(p[0]) && norm_(p[1])) o[norm_(p[0]).toUpperCase()] = norm_(p[1]).toUpperCase();
+  }); });
+  PETA_ = o;
+  return o;
+}
+function jab_(v) { const k = norm_(v).toUpperCase(); return peta_()[k] || k; }
+function jabRaw_() {
+  const c = {};
+  const add = (v, k) => { v = norm_(v).toUpperCase(); if (!v) return; c[v] = c[v] || { staf: 0, nilai: 0 }; c[v][k]++; };
+  readTable_('STAF').forEach(r => add(r.jabatan, 'staf'));
+  readTable_('PENILAIAN').forEach(r => add(r.jabatan, 'nilai'));
+  return Object.keys(c).sort().map(k => ({ nama: k, staf: c[k].staf, nilai: c[k].nilai }));
+}
+function setPeta_(admin, peta) {
+  const parts = Object.keys(peta || {}).map(k => [norm_(k).toUpperCase(), norm_(peta[k]).toUpperCase()]).filter(p => p[0] && p[1] && p[0] !== p[1]);
+  const val = parts.map(p => p[0] + '=>' + p[1]).join(';');
+  withLock_(() => {
+    const sh = sheet_('TETAPAN');
+    const vals = sh.getDataRange().getValues();
+    const r = vals.findIndex(v => v[0] === 'peta_jabatan');
+    if (r < 0) vals.push(['peta_jabatan', val]); else vals[r][1] = val;
+    sh.clearContents();
+    sh.getRange(1, 1, vals.length, 2).setValues(vals);
+  });
+  PETA_ = null;
+  log_(admin.emel, 'peta jabatan', val);
+  return Object.assign({ ok: true }, listStaf_());
+}
+
 function listStaf_() {
   const staf = readStaf_().map(s => strip_(s));
   if (examMode_()) {
@@ -265,7 +303,7 @@ function listStaf_() {
       delete s.no_gaji;
     });
   }
-  return { ok: true, staf: staf, mode: examMode_() ? 'exam' : 'local', admins: admins_() };
+  return { ok: true, staf: staf, mode: examMode_() ? 'exam' : 'local', admins: admins_(), jabRaw: jabRaw_(), peta: peta_() };
 }
 
 function examStaf_() {
@@ -363,7 +401,7 @@ function importRows_(user, req) {
   const rows = (req.rows || []).map(r => {
     const o = {
       id: Utilities.getUuid(), sesi: sesi, ce: ce, masa: r.masa || '', sumber: 'IMPORT',
-      jabatan: norm_(r.jabatan).toUpperCase(), pensyarah: norm_(r.pensyarah).toUpperCase(), kelas: norm_(r.kelas).toUpperCase(),
+      jabatan: jab_(r.jabatan), pensyarah: norm_(r.pensyarah).toUpperCase(), kelas: norm_(r.kelas).toUpperCase(),
       amalan: r.amalan || '', penambahbaikan: r.pb || '', penilai: norm_(r.penilai).toUpperCase(),
       jawatan_penilai: norm_(r.jawatan).toUpperCase(), emel_penilai: String(r.emel || '').toLowerCase(), ref: r.ref == null ? '' : String(r.ref)
     };
@@ -484,7 +522,7 @@ function readTable_(name) {
 
 function readStaf_() {
   return readTable_('STAF').map(s => ({
-    emel: String(s.emel || '').trim().toLowerCase(), nama: norm_(s.nama).toUpperCase(), jabatan: norm_(s.jabatan).toUpperCase(),
+    emel: String(s.emel || '').trim().toLowerCase(), nama: norm_(s.nama).toUpperCase(), jabatan: jab_(s.jabatan),
     no_gaji: String(s.no_gaji == null ? '' : s.no_gaji).trim(), peranan: String(s.peranan || 'GURU').toUpperCase().trim() || 'GURU',
     subjek: norm_(s.subjek).toUpperCase(), unit: norm_(s.unit).toUpperCase(), nama_lain: String(s.nama_lain || ''), aktif: s.aktif === '' ? true : yes_(s.aktif),
     salt: String(s.salt || ''), hash: String(s.hash || ''), mesti_tukar: s.mesti_tukar === '' ? true : yes_(s.mesti_tukar)
@@ -519,7 +557,7 @@ function readEvals_() {
     const m = r.masa instanceof Date ? r.masa.toISOString() : String(r.masa || '');
     return {
       id: String(r.id), sesi: String(r.sesi).toUpperCase(), ce: String(r.ce).toUpperCase(), masa: m, sumber: r.sumber,
-      jabatan: norm_(r.jabatan).toUpperCase(), pensyarah: norm_(r.pensyarah).toUpperCase(), kelas: String(r.kelas || ''), sk: sk,
+      jabatan: jab_(r.jabatan), pensyarah: norm_(r.pensyarah).toUpperCase(), kelas: String(r.kelas || ''), sk: sk,
       amalan: String(r.amalan || ''), pb: String(r.penambahbaikan || ''), penilai: String(r.penilai || ''),
       jawatan: String(r.jawatan_penilai || ''), emel_penilai: String(r.emel_penilai || '').toLowerCase(), ref: String(r.ref || ''),
       subjek: norm_(r.subjek).toUpperCase()
