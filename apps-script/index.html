@@ -565,7 +565,7 @@ function statusRows(){
   lect().forEach(l=>{if(!map[l.nama]){if(!isAdmin())return;map[l.nama]={nama:l.nama,jab:l.jab,unit:"",evs:[],luar:true}}map[l.nama].evs=l.evs});
   return Object.values(map).map(r=>(r.n=r.evs.length,r.st=r.n>=2?"lengkap":r.n===1?"satu":"belum",r)).sort((a,b)=>a.jab.localeCompare(b.jab)||a.nama.localeCompare(b.nama));
 }
-const ST={belum:["Belum dinilai","p0"],satu:["1 penilai","p1"],lengkap:["Lengkap","p2"]};
+const ST={belum:["Belum dinilai","p0"],satu:["1 Penilai","p1"],lengkap:["2 Penilai","p2"]};
 function renderStatus(){
   const all=statusRows();
   const rows=all.filter(r=>(!stF.jab||r.jab===stF.jab)&&(!stF.unit||r.unit===stF.unit)&&(!stF.st||r.st===stF.st)&&(!stF.q||r.nama.includes(stF.q)));
@@ -574,13 +574,13 @@ function renderStatus(){
   $("#v-status").innerHTML=`
   <div class="kpis">
     <div class="kpi hero"><span>Pensyarah · ${esc(scopeTxt())}</span><b>${all.length}</b><small>${esc(SEL)}</small></div>
-    <div class="kpi"><span>Lengkap 2 penilai</span><b style="color:var(--ok)">${c("lengkap")}</b><small>${all.length?Math.round(c("lengkap")/all.length*100):0}% siap</small></div>
-    <div class="kpi"><span>Baru 1 penilai</span><b style="color:var(--amberInk)">${c("satu")}</b><small>perlu penilai kedua</small></div>
+    <div class="kpi"><span>2 Penilai</span><b style="color:var(--ok)">${c("lengkap")}</b><small>${all.length?Math.round(c("lengkap")/all.length*100):0}% siap</small></div>
+    <div class="kpi"><span>1 Penilai</span><b style="color:var(--amberInk)">${c("satu")}</b><small>perlu penilai kedua</small></div>
     <div class="kpi"><span>Belum dinilai</span><b style="color:var(--terra)">${c("belum")}</b><small>tiada penilaian lagi</small></div>
   </div>
   <div class="card">
     <div class="bar2" style="justify-content:space-between">
-      <div class="flt" id="stSt">${[["","Semua"],["belum","Belum dinilai"],["satu","1 penilai"],["lengkap","Lengkap"]].map(x=>`<button data-st="${x[0]}" aria-pressed="${stF.st===x[0]}">${x[1]} (${x[0]?c(x[0]):all.length})</button>`).join("")}</div>
+      <div class="flt" id="stSt">${[["","Semua"],["belum","Belum dinilai"],["satu","1 Penilai"],["lengkap","2 Penilai"]].map(x=>`<button data-st="${x[0]}" aria-pressed="${stF.st===x[0]}">${x[1]} (${x[0]?c(x[0]):all.length})</button>`).join("")}</div>
       <div class="bar2" style="margin:0">
         ${jl.length>1?`<label>Jabatan<select id="stJab"><option value="">Semua</option>${jl.map(j=>`<option ${j===stF.jab?"selected":""}>${esc(j)}</option>`).join("")}</select></label>`:""}
         ${ul.length?`<label>Unit<select id="stUnit"><option value="">Semua</option>${ul.map(u=>`<option ${u===stF.unit?"selected":""}>${esc(u)}</option>`).join("")}</select></label>`:""}
@@ -600,7 +600,7 @@ $("#v-status").addEventListener("click",async e=>{
   if(e.target.closest("#stCopy")){
     const rows=statusRows().filter(r=>r.st!=="lengkap"&&(!stF.jab||r.jab===stF.jab)&&(!stF.unit||r.unit===stF.unit));
     const blk=(k,t)=>{const L=rows.filter(r=>r.st===k);return L.length?`*${t} (${L.length})*\n`+L.map((r,i)=>`${i+1}. ${r.nama}${stF.jab?"":" – "+r.jab}`).join("\n"):""};
-    const txt=[`*Status Penilaian Pensyarah ${SEL}*`+(stF.jab?` · ${stF.jab}`:"")+(stF.unit?` · ${stF.unit}`:""),blk("belum","Belum dinilai"),blk("satu","Baru 1 penilai")].filter(Boolean).join("\n\n");
+    const txt=[`*Status Penilaian Pensyarah ${SEL}*`+(stF.jab?` · ${stF.jab}`:"")+(stF.unit?` · ${stF.unit}`:""),blk("belum","Belum dinilai"),blk("satu","1 Penilai")].filter(Boolean).join("\n\n");
     try{await navigator.clipboard.writeText(txt);toast("Senarai disalin — tampal di WhatsApp")}
     catch(err){const t=document.createElement("textarea");t.value=txt;document.body.appendChild(t);t.select();try{document.execCommand("copy");toast("Senarai disalin")}catch(x){toast("Tidak dapat menyalin")}t.remove()}
     return}
@@ -650,7 +650,7 @@ function renderJab(){
   <table class="dept"><thead><tr>${ASPEK.map(a=>`<th>${esc(a[0])}</th>`).join("")}</tr></thead><tbody><tr>${asp.map(x=>`<td class="sc">${f2(x)}</td>`).join("")}</tr></tbody></table>
   <p style="margin:12px 0 4px;font-weight:700">Purata skor mengikut pensyarah</p>
   <table class="dept"><thead><tr><th>No.</th><th>Nama pensyarah</th><th>Subjek</th><th>Kelas</th><th>Purata</th>${ASPEK.map(a=>`<th>${esc(a[0])}</th>`).join("")}<th>Amalan terbaik</th><th>Aspek perlu penambahbaikan</th><th>Penilai</th></tr></thead>
-  <tbody>${ev.map((e,i)=>`<tr><td class="sc">${i+1}</td><td>${esc(e.pensyarah)}<br><small>Penilai ${e.p}</small></td><td>${esc(subjOf(e))}</td><td>${esc(e.kelas)}</td><td class="sa">${f2(e.min)}</td>${e.asp.map(x=>`<td class="sc">${f2(x)}</td>`).join("")}<td>${esc(e.amalan)}</td><td>${esc(e.pb)}</td><td>${esc(e.penilai)}<br><small>${esc(e.jawatan)}</small></td></tr>`).join("")}</tbody></table>`;
+  <tbody>${ev.map((e,i)=>`<tr><td class="sc">${i+1}</td><td>${esc(e.pensyarah)}</td><td>${esc(subjOf(e))}</td><td>${esc(e.kelas)}</td><td class="sa">${f2(e.min)}</td>${e.asp.map(x=>`<td class="sc">${f2(x)}</td>`).join("")}<td>${esc(e.amalan)}</td><td>${esc(e.pb)}</td><td>${esc(e.penilai)} <b>(Penilai ${e.p})</b><br><small>${esc(e.jawatan)}</small></td></tr>`).join("")}</tbody></table>`;
 }
 function renderList(){
   const q=up($("#q").value),j=$("#iJab").value;
@@ -673,7 +673,7 @@ function renderInd(){
 function indHTML(e){
   let no=0;
   return `<div class="rt">ANALISA PENILAIAN PENSYARAH</div>
-  ${infoRows([["SESI",e.sesi+(e.ce?" ("+e.ce+")":"")],["NAMA PENSYARAH",`${e.pensyarah} (PENILAI ${e.p})`],["SUBJEK",subjOf(e)||"—"],["KELAS",e.kelas],["NAMA PENILAI",e.penilai],["JAWATAN PENILAI",e.jawatan]])}
+  ${infoRows([["SESI",e.sesi+(e.ce?" ("+e.ce+")":"")],["NAMA PENSYARAH",e.pensyarah],["SUBJEK",subjOf(e)||"—"],["KELAS",e.kelas],["NAMA PENILAI",`${e.penilai} (PENILAI ${e.p})`],["JAWATAN PENILAI",e.jawatan]])}
   <table class="crit" style="margin-top:8px"><thead><tr><th style="width:30px"></th><th>KRITERIA</th><th class="sc">SKOR</th><th class="sa">SKOR ASPEK</th><th class="ia">Interpretasi Aspek</th></tr></thead><tbody>
   ${ASPEK.map((a,ai)=>{const it=ITEMS.slice(a[1],a[2]);return `<tr class="asp"><td colspan="5">ASPEK: ${esc(a[0])}</td></tr>`+it.map((t,k)=>{no++;const i=a[1]+k;return `<tr><td class="sc">${no}</td><td>${esc(t)}</td><td class="sc">${e.sk[i]??"–"}</td>${k===0?`<td class="sa" rowspan="${it.length}">${f2(e.asp[ai])}</td><td class="ia" rowspan="${it.length}">${esc(interp(e.asp[ai]))}</td>`:""}</tr>`}).join("")}).join("")}
   <tr><td colspan="3" style="text-align:right;font-weight:700">Min Skor Keseluruhan</td><td class="sa" colspan="2">${f2(e.min)}</td></tr>
@@ -689,7 +689,7 @@ function pdfInd(doc,e){
   doc.setFillColor(...BLUE);doc.rect(M,10,W-2*M,7,"F");doc.setTextColor(255);doc.setFont("helvetica","bold");doc.setFontSize(11);doc.text("ANALISA PENILAIAN PENSYARAH",W/2,15,{align:"center"});
   doc.autoTable({startY:19,margin:{left:M,right:M},theme:"grid",styles:{fontSize:8,cellPadding:.8,lineColor:255,lineWidth:.3,fillColor:PALE,textColor:20},
     columnStyles:{0:{fillColor:DBLUE,textColor:255,fontStyle:"bold",cellWidth:40}},
-    body:[["SESI",e.sesi+(e.ce?" ("+e.ce+")":"")],["NAMA PENSYARAH",`${e.pensyarah} (PENILAI ${e.p})`],["SUBJEK",subjOf(e)||"—"],["KELAS",e.kelas],["NAMA PENILAI",e.penilai],["JAWATAN PENILAI",e.jawatan]]});
+    body:[["SESI",e.sesi+(e.ce?" ("+e.ce+")":"")],["NAMA PENSYARAH",e.pensyarah],["SUBJEK",subjOf(e)||"—"],["KELAS",e.kelas],["NAMA PENILAI",`${e.penilai} (PENILAI ${e.p})`],["JAWATAN PENILAI",e.jawatan]]});
   const body=[];let no=0;
   ASPEK.forEach((a,ai)=>{const it=ITEMS.slice(a[1],a[2]);
     body.push([{content:"ASPEK: "+a[0],colSpan:5,styles:{fillColor:NAVY,textColor:255,fontStyle:"bold"}}]);
@@ -724,7 +724,7 @@ function pdfJab(doc,j){
     headStyles:{fillColor:DBLUE,textColor:255,fontSize:6.8,valign:"middle",halign:"center"},
     columnStyles:{0:{cellWidth:7,halign:"center"},1:{cellWidth:34},2:{cellWidth:18},3:{cellWidth:13},4:{cellWidth:13,halign:"center",fontStyle:"bold",fillColor:TINT},5:{cellWidth:11,halign:"center"},6:{cellWidth:12,halign:"center"},7:{cellWidth:11,halign:"center"},8:{cellWidth:12,halign:"center"},9:{cellWidth:11,halign:"center"},10:{cellWidth:11,halign:"center"},11:{cellWidth:11,halign:"center"},14:{cellWidth:28}},
     head:[["No.","NAMA PENSYARAH","SUBJEK","KELAS","PURATA","Rancangan Pengajaran","Penyampaian Dalam Kelas","Komunikasi","Kemahiran Interpersonal","Penilaian","Penampilan","Pengurusan Kelas","AMALAN TERBAIK","ASPEK PERLU PENAMBAHBAIKAN","PENILAI"]],
-    body:ev.map((e,i)=>[i+1,e.pensyarah+"\n(Penilai "+e.p+")",subjOf(e),e.kelas,f2(e.min),...e.asp.map(f2),e.amalan,e.pb,e.penilai+"\n"+e.jawatan]),
+    body:ev.map((e,i)=>[i+1,e.pensyarah,subjOf(e),e.kelas,f2(e.min),...e.asp.map(f2),e.amalan,e.pb,e.penilai+" (Penilai "+e.p+")\n"+e.jawatan]),
     didDrawPage:()=>{doc.setFontSize(7);doc.setTextColor(120);doc.text(`${j} · ${SEL} · halaman ${doc.internal.getNumberOfPages()}`,W-M,doc.internal.pageSize.getHeight()-5,{align:"right"})}});
 }
 function saveFile(name,blob){const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast("Memuat turun "+name)}
