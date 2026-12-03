@@ -230,12 +230,12 @@ table{border-collapse:collapse;width:100%}
   <div class="authForm">
     <form class="center" id="loginF" hidden>
       <h2>Log masuk</h2>
-      <p>Guna emel MARA anda. Kali pertama, kata laluan ialah <b>nombor gaji</b> anda.</p>
+      <p id="lIntro">Guna emel MARA anda. Kali pertama, kata laluan ialah <b>nombor gaji</b> anda.</p>
       <label class="fld">Emel MARA<input id="lEmel" type="email" autocomplete="username" placeholder="nama@mara.gov.my" required></label>
       <label class="fld">Kata laluan<input id="lPass" type="password" autocomplete="current-password" required></label>
       <p class="err" id="lErr"></p>
       <button class="red wide">Log masuk</button>
-      <p class="note" style="margin-top:16px">Lupa kata laluan? Hubungi admin Unit Digitalisasi KMB untuk set semula.</p>
+      <p class="note" style="margin-top:16px" id="lForgot">Lupa kata laluan? Hubungi admin Unit Digitalisasi KMB untuk set semula.</p>
     </form>
     <form class="center" id="passF" hidden>
       <h2>Tukar kata laluan</h2>
@@ -321,14 +321,15 @@ table{border-collapse:collapse;width:100%}
       </div>
       <div class="card">
         <h3>Senarai staf &amp; akaun</h3>
-        <p class="note" style="margin:0 0 12px">Kata laluan pertama = nombor gaji. Peranan: <b>GURU</b> (laporan sendiri), <b>KU</b> (semua dalam unit), <b>KJ</b> (semua dalam jabatan), <b>ADMIN</b> (semua). "Nama lain" untuk ejaan berbeza dalam Excel lama, pisahkan dengan <b>;</b>.</p>
+        <p class="note" style="margin:0 0 12px" id="sNote">Kata laluan pertama = nombor gaji. Peranan: <b>GURU</b> (laporan sendiri), <b>KU</b> (semua dalam unit), <b>KJ</b> (semua dalam jabatan), <b>ADMIN</b> (semua). "Nama lain" untuk ejaan berbeza dalam Excel lama, pisahkan dengan <b>;</b>.</p>
         <div class="bar2">
           <input id="sQ" placeholder="Cari staf">
           <button id="sAdd">Tambah staf</button>
+          <button id="sExam" hidden>Tarik staf dari Sistem Peperiksaan</button>
           <button id="sSeed">Tambah nama dari data penilaian</button>
           <button class="pri" id="sSave">Simpan senarai staf</button>
         </div>
-        <div class="scroll"><table class="stf"><thead><tr><th>Emel MARA</th><th>Nama penuh</th><th>Jabatan</th><th>Unit</th><th>No. gaji</th><th>Peranan</th><th>Subjek</th><th>Nama lain</th><th>Aktif</th><th></th></tr></thead><tbody id="sBody"></tbody></table></div>
+        <div class="scroll"><table class="stf"><thead id="sHead"></thead><tbody id="sBody"></tbody></table></div>
       </div>
     </section>
     </div>
@@ -362,7 +363,7 @@ const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v)
 const toast=m=>{const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),3600)};
 const busyOn=v=>$("#busy").classList.toggle("on",v);
 
-let token=store.get("ppTok",null),ME=null,ALL=[],GIVEN=[],SUBJ={},STAF=[],CFG={},SEL="",cur={name:null,p:0},staffRows=[],xRows=null,xFile=null;
+let MODE="local",token=store.get("ppTok",null),ME=null,ALL=[],GIVEN=[],SUBJ={},STAF=[],CFG={},SEL="",cur={name:null,p:0},staffRows=[],xRows=null,xFile=null;
 
 /* ======== API ======== */
 async function api(action,data={}){
@@ -389,7 +390,7 @@ $("#loginF").onsubmit=async e=>{
     if(r.mustChange){openPass(true)}else await boot();
   }catch(err){$("#lErr").textContent=err.message||"Tidak dapat menghubungi pelayan."}finally{busyOn(false)}
 };
-function openPass(forced){show("#passF");$("#pCancel").hidden=forced;$("#passMsg").textContent=forced?"Kali pertama log masuk: sila tukar kata laluan (kata laluan semasa = nombor gaji).":"Tukar kata laluan anda.";$("#pErr").textContent=""}
+function openPass(forced){show("#passF");$("#pCancel").hidden=forced;$("#passMsg").textContent=(forced?"Kali pertama log masuk: sila tukar kata laluan (kata laluan semasa = nombor gaji).":"Tukar kata laluan anda.")+(MODE==="exam"?" Kata laluan ini dikongsi dengan Sistem Peperiksaan KMB.":"")+" Min. 8 aksara, campuran huruf dan nombor.";$("#pErr").textContent=""}
 $("#pCancel").onclick=()=>show("#app");
 $("#passF").onsubmit=async e=>{
   e.preventDefault();$("#pErr").textContent="";
@@ -412,7 +413,7 @@ async function boot(){
   busyOn(true);
   try{
     const r=await api("me");if(!r.ok){toast(r.error);return}
-    if(!ME||ME.emel!==r.user.emel)stF={jab:"",unit:"",st:"",q:""};ME=r.user;CFG=r.cfg;STAF=r.staf;SUBJ=r.subj;ALL=prep(r.evals);GIVEN=prep(r.given);
+    if(!ME||ME.emel!==r.user.emel)stF={jab:"",unit:"",st:"",q:""};ME=r.user;CFG=r.cfg;if(r.mode&&r.mode!==MODE){MODE=r.mode;applyMode()}STAF=r.staf;SUBJ=r.subj;ALL=prep(r.evals);GIVEN=prep(r.given);
     if(ME.mustChange){openPass(true);return}
     const keys=[...new Set(ALL.map(e=>e.key))];const cfgKey=CFG.sesi+" "+CFG.ce;
     if(!keys.includes(SEL))SEL=keys.includes(cfgKey)?cfgKey:(keys.sort().pop()||cfgKey);
@@ -475,6 +476,7 @@ function renderAll(){
 function renderSaya(){
   const mine=EV().filter(e=>e.pensyarah===ME.nama).sort((a,b)=>a.p-b.p);
   const el=$("#v-saya");
+  if(!mine.length&&ME.dalamStaf===false){el.innerHTML=`<div class="card"><h3>Akaun anda belum dipadankan</h3><p class="note">Akaun ${esc(ME.emel)} belum ada dalam senarai staf sistem penilaian. Minta admin Unit Digitalisasi tambah emel anda dalam Pentadbiran → Senarai staf supaya laporan anda dapat dipaparkan.</p></div>`;return}
   if(!mine.length){el.innerHTML=`<div class="card emptyCard"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg><h3>Belum ada penilaian untuk anda</h3><p class="note">Tiada rekod penilaian bagi ${esc(ME.nama)} untuk ${esc(SEL)}. Laporan akan muncul di sini sebaik sahaja penilai menghantar borang.</p></div>`;return}
   const m=avg(mine.map(e=>e.min));
   if(cur.mine==null||cur.mine>=mine.length)cur.mine=0;
@@ -784,21 +786,23 @@ $("#xGo").onclick=async()=>{
   }catch(err){toast(err.message)}finally{busyOn(false)}
 };
 
-async function loadStaf(){try{const r=await api("listStaf");if(r.ok){staffRows=r.staf.map(s=>Object.assign({},s,{_emelAsal:s.emel,_namaAsal:s.nama}));renderStaf()}}catch(err){toast(err.message)}}
+async function loadStaf(){try{const r=await api("listStaf");if(r.ok){if(r.mode&&r.mode!==MODE){MODE=r.mode;applyMode()}staffRows=r.staf.map(s=>Object.assign({},s,{_emelAsal:s.emel,_namaAsal:s.nama}));renderStaf()}}catch(err){toast(err.message)}}
 function renderStaf(){
   const q=up($("#sQ").value);
   const jl=[...new Set(staffRows.map(s=>s.jabatan).concat(["BAHASA","MATEMATIK","SAINS","SAINS SOSIAL"]))].filter(Boolean).sort();
+  const EX=MODE==="exam";
+  $("#sHead").innerHTML=`<tr><th>Emel MARA</th><th>Nama penuh</th><th>Jabatan</th><th>Unit</th>${EX?"<th>Peranan (Sistem Peperiksaan)</th>":"<th>No. gaji</th><th>Peranan</th>"}<th>Subjek</th><th>Nama lain</th><th>Aktif</th><th></th></tr>`;
   $("#sBody").innerHTML=staffRows.map((s,i)=>s._padam||(q&&!up(s.nama+" "+s.emel).includes(q))?"":`<tr data-i="${i}">
     <td><input data-k="emel" value="${esc(s.emel)}" type="email" style="min-width:190px"></td>
     <td><input data-k="nama" value="${esc(s.nama)}" style="min-width:230px"></td>
     <td><input data-k="jabatan" value="${esc(s.jabatan)}" list="jabL" style="min-width:120px"></td>
     <td><input data-k="unit" value="${esc(s.unit||"")}" list="unitL" style="min-width:150px"></td>
-    <td><input data-k="no_gaji" value="${esc(s.no_gaji)}" style="width:100px"></td>
-    <td><select data-k="peranan">${["GURU","KU","KJ","ADMIN"].map(p=>`<option ${p===s.peranan?"selected":""}>${p}</option>`).join("")}</select></td>
+    ${EX?`<td style="min-width:190px;font-size:12.5px">${s.examAda||s.examPeranan?esc(s.examPeranan||"—"):`<span class="pill p0">${clean(s.emel)?"tiada akaun":"tiada emel"}</span>`}</td>`:`<td><input data-k="no_gaji" value="${esc(s.no_gaji)}" style="width:100px"></td>
+    <td><select data-k="peranan">${["GURU","KU","KJ","ADMIN"].map(p=>`<option ${p===s.peranan?"selected":""}>${p}</option>`).join("")}</select></td>`}
     <td><select data-k="subjek" style="min-width:200px">${subjOpts(s.subjek,"—")}</select></td>
     <td><input data-k="nama_lain" value="${esc(s.nama_lain)}" style="min-width:140px"></td>
     <td><input data-k="aktif" type="checkbox" ${s.aktif!==false?"checked":""} style="width:20px;height:20px"></td>
-    <td style="white-space:nowrap">${s._emelAsal?`<button type="button" data-reset="${i}" title="Set semula kata laluan kepada nombor gaji">Reset</button> `:""}<button type="button" class="danger" data-rm="${i}">Buang</button></td></tr>`).join("")+`<datalist id="jabL">${jl.map(j=>`<option value="${esc(j)}">`).join("")}</datalist><datalist id="unitL">${[...new Set(staffRows.map(s=>s.unit).concat(["BUSINESS MANAGEMENT","DIGITAL SOCIETY","ECONOMICS","PENGAJIAN ISLAM"]))].filter(Boolean).sort().map(u=>`<option value="${esc(u)}">`).join("")}</datalist>`;
+    <td style="white-space:nowrap">${s._emelAsal&&!EX?`<button type="button" data-reset="${i}" title="Set semula kata laluan kepada nombor gaji">Reset</button> `:""}<button type="button" class="danger" data-rm="${i}">Buang</button></td></tr>`).join("")+`<datalist id="jabL">${jl.map(j=>`<option value="${esc(j)}">`).join("")}</datalist><datalist id="unitL">${[...new Set(staffRows.map(s=>s.unit).concat(["BUSINESS MANAGEMENT","DIGITAL SOCIETY","ECONOMICS","PENGAJIAN ISLAM"]))].filter(Boolean).sort().map(u=>`<option value="${esc(u)}">`).join("")}</datalist>`;
 }
 $("#sQ").oninput=renderStaf;
 $("#sBody").oninput=$("#sBody").onchange=e=>{const t=e.target,tr=t.closest("tr[data-i]");if(!tr||!t.dataset.k)return;const s=staffRows[+tr.dataset.i];s[t.dataset.k]=t.type==="checkbox"?t.checked:t.value};
@@ -816,6 +820,22 @@ $("#sSeed").onclick=()=>{
   Object.entries(add).sort().forEach(([nama,jab])=>staffRows.push({emel:"",nama,jabatan:jab,unit:"",no_gaji:"",peranan:"GURU",subjek:"",nama_lain:"",aktif:true}));
   renderStaf();toast(n?`${n} nama ditambah — isi emel & no. gaji, kemudian Simpan`:"Semua nama dalam data sudah ada dalam senarai staf");
 };
+const nkey=n=>up(n).replace(/[^A-Z ]/g," ").split(" ").filter(w=>w&&!["BIN","BINTI","BT","BTE","B","DR","HAJI","HAJAH","HJ","HJH","TS","PROF","W","WAN"].includes(w));
+const sameName=(a,b)=>{const A=nkey(a),B=nkey(b);if(!A.length||!B.length)return false;const [s,l]=A.length<=B.length?[A,B]:[B,A];return s.length>=2&&s.every(w=>l.includes(w))};
+$("#sExam").onclick=async()=>{
+  busyOn(true);
+  try{const r=await api("examStaf");if(!r.ok){toast(r.error);return}
+    let link=0,add=0;
+    r.staf.forEach(x=>{
+      const has=staffRows.find(s=>!s._padam&&clean(s.emel).toLowerCase()===x.emel);
+      if(has){has.examPeranan=x.peranan;has.examAda=true;return}
+      const m=staffRows.find(s=>!s._padam&&!clean(s.emel)&&(sameName(s.nama,x.nama)||String(s.nama_lain||"").split(";").some(a=>sameName(a,x.nama))));
+      if(m){m.emel=x.emel;m.examPeranan=x.peranan;m.examAda=true;if(!m.unit&&x.unit)m.unit=x.unit;if(up(m.nama)!==x.nama&&!String(m.nama_lain||"").includes(x.nama))m.nama_lain=[m.nama_lain,x.nama].filter(Boolean).join(";");link++}
+      else{staffRows.push({emel:x.emel,nama:x.nama,jabatan:"",unit:x.unit,peranan:"GURU",subjek:"",nama_lain:"",aktif:true,examPeranan:x.peranan,examAda:true});add++}
+    });
+    renderStaf();toast(`${link} dipadankan dengan nama sedia ada, ${add} staf baharu ditambah. Semak, isi Jabatan/Unit, kemudian Simpan.`);
+  }catch(err){toast(err.message)}finally{busyOn(false)}
+};
 $("#sSave").onclick=async()=>{
   const bad=staffRows.filter(s=>!s._padam&&clean(s.nama)&&clean(s.emel)&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean(s.emel)));
   if(bad.length){toast("Format emel tidak sah: "+bad[0].nama);return}
@@ -827,6 +847,14 @@ $("#sSave").onclick=async()=>{
 };
 
 /* ======== MULA ======== */
+function applyMode(){
+  if(MODE!=="exam")return;
+  $("#lIntro").innerHTML="Guna emel MARA dan kata laluan <b>Sistem Peperiksaan KMB</b> anda. Satu akaun untuk kedua-dua sistem.";
+  $("#lForgot").textContent="Lupa kata laluan? Hubungi Unit Peperiksaan & Pentaksiran (UPPD) untuk set semula.";
+  $("#sNote").innerHTML="Akaun, kata laluan dan peranan (KJ / KU) diambil daripada <b>Sistem Peperiksaan KMB</b>. Di sini tetapkan <b>Jabatan</b>, <b>Unit</b> dan <b>Subjek</b> setiap staf. Nama mesti sama dengan ejaan dalam data penilaian; ejaan lain letak dalam \"Nama lain\" (pisahkan dengan <b>;</b>). Admin sistem ini ditetapkan dalam tab TETAPAN (<b>admin_emel</b>).";
+  $("#sExam").hidden=false;
+}
+api("info").then(r=>{if(r&&r.ok){MODE=r.mode;applyMode()}}).catch(()=>{});
 if(token)boot().catch(()=>show("#loginF"));else show("#loginF");
 window.__pp={boot,api,get S(){return{ALL,GIVEN,ME,CFG,SEL}},indDoc,pdfJab,newDoc};
 }

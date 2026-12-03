@@ -60,3 +60,17 @@ Selepas menukar Code.gs atau index, pergi ke **Deploy → Manage deployments →
 - Kata laluan disimpan sebagai hash. Nombor gaji hanya digunakan untuk log masuk kali pertama atau selepas reset.
 - Selepas 5 cubaan salah, akaun dikunci selama 10 minit.
 - Jangan kongsi Google Sheet data dengan guru lain. Semua akses melalui sistem.
+
+## Sambung ke akaun Sistem Peperiksaan KMB (log masuk dikongsi)
+Dengan sambungan ini, guru log masuk dengan **emel dan kata laluan Sistem Peperiksaan**: satu akaun untuk kedua-dua sistem. Peranan **KETUA_JABATAN → KJ** dan **KETUA_UNIT → KU** diambil terus dari tab PENGGUNA. Nombor gaji tidak diperlukan.
+
+1. **ID Sheet exam:** dalam `Code.gs`, isi `const EXAM_SHEET_ID = '...';` dengan ID Google Sheet sistem exam (bahagian antara `/d/` dan `/edit` dalam URL).
+2. **PEPPER:** buka projek Apps Script **Portal Staf** sistem exam → ⚙️ Project Settings → Script Properties, kemudian salin nilai `PEPPER`. Dalam projek Apps Script **CE**, buka ⚙️ Project Settings → Script Properties → Add property: `EXAM_PEPPER` = nilai tadi.
+3. **Admin CE:** dalam tab **TETAPAN** Sheet CE, isi `admin_emel` = emel MARA anda. Untuk lebih daripada seorang admin, pisahkan emel dengan `;`. Peranan SUPERADMIN (UPP) dalam sistem exam **tidak** menjadi admin CE.
+4. Jalankan `setup()` sekali lagi, kemudian **Deploy → Manage deployments → New version**.
+5. Log masuk sebagai admin → **Pentadbiran → Senarai staf → Tarik staf dari Sistem Peperiksaan**. Sistem akan memadankan emel dengan nama sedia ada (ejaan berbeza disimpan dalam "Nama lain"). Lengkapkan **Jabatan**, **Unit** dan **Subjek**, kemudian **Simpan**.
+
+Nota:
+- Tukar kata laluan dalam sistem CE akan menukar kata laluan Sistem Peperiksaan juga, kerana akaunnya sama.
+- Set semula kata laluan dibuat oleh UPPD dalam Sistem Peperiksaan.
+- Kata laluan awal yang lebih 14 hari dan belum ditukar akan ditolak, sama seperti dalam sistem exam.

@@ -11,6 +11,12 @@
 // Biarkan kosong jika skrip ini dibuka dari Sheet (Extensions > Apps Script).
 // Jika skrip berasingan, letak ID Google Sheet di sini.
 const SS_ID = '';
+
+// ── Sambungan ke Sistem Peperiksaan KMB (log masuk dikongsi) ──
+// Isi ID Google Sheet sistem exam (bahagian antara /d/ dan /edit dalam URL Sheet).
+// Biarkan kosong untuk guna akaun tempatan (tab STAF + nombor gaji).
+const EXAM_SHEET_ID = '';
+const EXAM_TAB = 'PENGGUNA';
 const FOLDER_NAME = 'Analisa Penilaian Pensyarah - Fail Excel';
 const N_ITEM = 30;
 const TOKEN_TTL = 21600; // 6 jam
@@ -48,8 +54,9 @@ function setup() {
   });
   const t = book.getSheetByName('TETAPAN');
   if (t.getLastRow() < 2) {
-    t.getRange(2, 1, 3, 2).setValues([['sesi', 'JUN-DIS 2026'], ['ce', 'CE-1'], ['borang_buka', 'YA']]);
+    t.getRange(2, 1, 4, 2).setValues([['sesi', 'JUN-DIS 2026'], ['ce', 'CE-1'], ['borang_buka', 'YA'], ['admin_emel', '']]);
   }
+  if (!readTable_('TETAPAN').some(r => r.kunci === 'admin_emel')) append_('TETAPAN', [{ kunci: 'admin_emel', nilai: '' }]);
   // no_gaji disimpan sebagai teks supaya sifar di depan tidak hilang
   book.getSheetByName('STAF').getRange('D:D').setNumberFormat('@');
   folder_();
@@ -80,6 +87,7 @@ function api(req) {
 function handle_(req) {
   const a = req.action;
   if (a === 'login') return login_(req);
+  if (a === 'info') return { ok: true, mode: examMode_() ? 'exam' : 'local' };
   const user = auth_(req.token);
   if (!user) return { ok: false, error: 'SESI_TAMAT' };
   switch (a) {
@@ -92,13 +100,66 @@ function handle_(req) {
   if (user.peranan !== 'ADMIN') return { ok: false, error: 'Tiada kebenaran.' };
   switch (a) {
     case 'importRows': return importRows_(user, req);
-    case 'listStaf': return { ok: true, staf: readStaf_().map(s => strip_(s)) };
+    case 'listStaf': return listStaf_();
+    case 'examStaf': return examStaf_();
     case 'saveStaf': return saveStaf_(user, req.rows);
     case 'resetPass': return resetPass_(user, req.emel);
     case 'deleteEval': return deleteEval_(user, req.id, true);
     case 'setCfg': return setCfg_(user, req.cfg);
   }
   return { ok: false, error: 'Tindakan tidak dikenali.' };
+}
+
+/* ================= AKAUN SISTEM PEPERIKSAAN (log masuk dikongsi) =================
+ * Jika EXAM_SHEET_ID diisi, guru log masuk dengan emel + kata laluan Sistem Peperiksaan KMB.
+ * Peranan KETUA_JABATAN → KJ, KETUA_UNIT → KU, lain-lain → GURU.
+ * Admin sistem CE = emel dalam tab TETAPAN, kunci "admin_emel" (pisahkan dengan ;).
+ * Script Properties: EXAM_PEPPER = nilai PEPPER daripada projek Portal Staf sistem exam.
+ */
+function examMode_() { return !!EXAM_SHEET_ID; }
+function examTbl_() {
+  const sh = SpreadsheetApp.openById(EXAM_SHEET_ID).getSheetByName(EXAM_TAB);
+  if (!sh) throw new Error('Tab ' + EXAM_TAB + ' tidak dijumpai dalam Sheet sistem exam.');
+  const v = sh.getDataRange().getValues();
+  const h = v[0].map(x => String(x).trim());
+  const rows = v.slice(1).map((r, i) => { const o = { _row: i + 2 }; h.forEach((k, j) => o[k] = r[j]); return o; })
+    .filter(o => String(o.ID_LOGIN || '').trim());
+  return { sh: sh, h: h, rows: rows };
+}
+function examRow_(emel) {
+  return examTbl_().rows.find(x => String(x.ID_LOGIN).trim().toLowerCase() === emel) || null;
+}
+function examPepper_() {
+  const p = PropertiesService.getScriptProperties().getProperty('EXAM_PEPPER');
+  if (!p) throw new Error('EXAM_PEPPER belum ditetapkan dalam Script Properties projek CE.');
+  return p;
+}
+function examSha_(s) {
+  return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, examPepper_() + '|' + s, Utilities.Charset.UTF_8));
+}
+function examCheck_(pw, h) {
+  h = String(h || '');
+  const i = h.indexOf('$');
+  if (i < 1) return false;
+  return examSha_(h.slice(0, i) + pw) === h.slice(i + 1);
+}
+function examMake_(pw) { const salt = Utilities.getUuid().slice(0, 8); return salt + '$' + examSha_(salt + pw); }
+function examRoles_(r) { return String(r.PERANAN || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean); }
+function admins_() {
+  const o = {};
+  readTable_('TETAPAN').forEach(r => o[r.kunci] = r.nilai);
+  return String(o.admin_emel || '').toLowerCase().split(/[;,\s]+/).filter(Boolean);
+}
+// Gabung akaun exam (identiti, peranan, kata laluan) dengan tab STAF CE (jabatan, unit, subjek, ejaan nama)
+function userFromExam_(emel, r) {
+  const ce = readStaf_().find(s => s.emel === emel && s.aktif) || null;
+  const roles = examRoles_(r);
+  const peranan = admins_().indexOf(emel) >= 0 ? 'ADMIN' : roles.indexOf('KETUA_JABATAN') >= 0 ? 'KJ' : roles.indexOf('KETUA_UNIT') >= 0 ? 'KU' : 'GURU';
+  return {
+    emel: emel, nama: ce ? ce.nama : norm_(r.NAMA).toUpperCase(),
+    jabatan: (ce && ce.jabatan) || norm_(r.JABATAN).toUpperCase(), unit: (ce && ce.unit) || norm_(r.UNIT).toUpperCase(),
+    peranan: peranan, mustChange: String(r.PERLU_TUKAR).trim().toUpperCase() === 'YA', dalamStaf: !!ce
+  };
 }
 
 /* ================= AUTH ================= */
@@ -109,11 +170,22 @@ function login_(req) {
   const cache = CacheService.getScriptCache();
   const tries = Number(cache.get('try_' + emel) || 0);
   if (tries >= 5) return { ok: false, error: 'Terlalu banyak cubaan. Cuba lagi selepas 10 minit.' };
-  const s = readStaf_().find(x => x.emel === emel && x.aktif);
-  let good = false;
-  if (s) {
-    if (s.hash) good = hash_(s.salt, pass) === s.hash;
-    else good = s.no_gaji && pass === s.no_gaji;
+  let good = false, mustChange = false;
+  if (examMode_()) {
+    const r = examRow_(emel);
+    if (r && String(r.AKTIF).trim().toUpperCase() !== 'TIDAK' && examCheck_(pass, r.HASH)) {
+      good = true;
+      mustChange = String(r.PERLU_TUKAR).trim().toUpperCase() === 'YA';
+      if (mustChange && r.TARIKH_KL_AWAL instanceof Date && (new Date() - r.TARIKH_KL_AWAL) > 14 * 86400000) {
+        return { ok: false, error: 'Kata laluan awal anda telah tamat tempoh. Hubungi Unit Peperiksaan & Pentaksiran (UPPD) untuk set semula.' };
+      }
+    }
+  } else {
+    const s = readStaf_().find(x => x.emel === emel && x.aktif);
+    if (s) {
+      good = s.hash ? hash_(s.salt, pass) === s.hash : (!!s.no_gaji && pass === s.no_gaji);
+      mustChange = !s.hash || s.mesti_tukar;
+    }
   }
   if (!good) {
     cache.put('try_' + emel, String(tries + 1), 600);
@@ -123,7 +195,7 @@ function login_(req) {
   const token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
   cache.put('t_' + token, emel, TOKEN_TTL);
   log_(emel, 'login', '');
-  return { ok: true, token: token, mustChange: !s.hash || s.mesti_tukar };
+  return { ok: true, token: token, mustChange: mustChange };
 }
 
 function auth_(token) {
@@ -131,17 +203,37 @@ function auth_(token) {
   const cache = CacheService.getScriptCache();
   const emel = cache.get('t_' + token);
   if (!emel) return null;
-  const s = readStaf_().find(x => x.emel === emel && x.aktif);
-  if (!s) return null;
+  let user = null;
+  if (examMode_()) {
+    const r = examRow_(emel);
+    if (r && String(r.AKTIF).trim().toUpperCase() !== 'TIDAK') user = userFromExam_(emel, r);
+  } else {
+    const s = readStaf_().find(x => x.emel === emel && x.aktif);
+    if (s) { user = s; user.mustChange = !s.hash || s.mesti_tukar; if (admins_().indexOf(emel) >= 0) user.peranan = 'ADMIN'; }
+  }
+  if (!user) return null;
   cache.put('t_' + token, emel, TOKEN_TTL);
-  return s;
+  return user;
 }
 
 function changePass_(user, req) {
   const oldP = String(req.old || '').trim(), newP = String(req.pass || '').trim();
+  if (newP.length < 8) return { ok: false, error: 'Kata laluan baharu mesti sekurang-kurangnya 8 aksara.' };
+  if (!/[A-Za-z]/.test(newP) || !/[0-9]/.test(newP)) return { ok: false, error: 'Kata laluan baharu mesti mengandungi huruf dan nombor.' };
+  if (newP === oldP) return { ok: false, error: 'Kata laluan baharu mesti berbeza daripada yang lama.' };
+  if (examMode_()) {
+    return withLock_(() => {
+      const t = examTbl_();
+      const r = t.rows.find(x => String(x.ID_LOGIN).trim().toLowerCase() === user.emel);
+      if (!r || !examCheck_(oldP, r.HASH)) return { ok: false, error: 'Kata laluan semasa salah.' };
+      const set = (k, v) => { const c = t.h.indexOf(k); if (c >= 0) t.sh.getRange(r._row, c + 1).setValue(v); };
+      set('HASH', examMake_(newP)); set('PERLU_TUKAR', 'TIDAK'); set('TARIKH_KL_AWAL', '');
+      log_(user.emel, 'tukar kata laluan (akaun exam)', '');
+      return { ok: true };
+    });
+  }
   const okOld = user.hash ? hash_(user.salt, oldP) === user.hash : oldP === user.no_gaji;
   if (!okOld) return { ok: false, error: 'Kata laluan semasa salah.' };
-  if (newP.length < 8) return { ok: false, error: 'Kata laluan baharu mesti sekurang-kurangnya 8 aksara.' };
   if (newP === user.no_gaji) return { ok: false, error: 'Kata laluan baharu tidak boleh sama dengan nombor gaji.' };
   const salt = Utilities.getUuid();
   updateStaf_(user.emel, { salt: salt, hash: hash_(salt, newP), mesti_tukar: 'TIDAK' });
@@ -150,6 +242,7 @@ function changePass_(user, req) {
 }
 
 function resetPass_(admin, emel) {
+  if (examMode_()) return { ok: false, error: 'Akaun dikongsi dengan Sistem Peperiksaan. Set semula kata laluan dibuat oleh UPPD dalam Sistem Peperiksaan.' };
   updateStaf_(String(emel).toLowerCase(), { salt: '', hash: '', mesti_tukar: 'YA' });
   log_(admin.emel, 'reset kata laluan', emel);
   return { ok: true };
@@ -158,6 +251,31 @@ function resetPass_(admin, emel) {
 function hash_(salt, pass) {
   const d = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + '|' + pass, Utilities.Charset.UTF_8);
   return Utilities.base64Encode(d);
+}
+
+function listStaf_() {
+  const staf = readStaf_().map(s => strip_(s));
+  if (examMode_()) {
+    const ex = {};
+    examTbl_().rows.forEach(r => ex[String(r.ID_LOGIN).trim().toLowerCase()] = r);
+    staf.forEach(s => {
+      const r = s.emel && ex[s.emel];
+      s.examPeranan = r ? examRoles_(r).join(', ') : '';
+      s.examAda = !!r;
+      delete s.no_gaji;
+    });
+  }
+  return { ok: true, staf: staf, mode: examMode_() ? 'exam' : 'local', admins: admins_() };
+}
+
+function examStaf_() {
+  if (!examMode_()) return { ok: false, error: 'Sistem belum disambung ke Sistem Peperiksaan.' };
+  return {
+    ok: true, staf: examTbl_().rows.filter(r => String(r.AKTIF).trim().toUpperCase() !== 'TIDAK').map(r => ({
+      emel: String(r.ID_LOGIN).trim().toLowerCase(), nama: norm_(r.NAMA).toUpperCase(),
+      peranan: examRoles_(r).join(', '), unit: norm_(r.UNIT).toUpperCase(), jabatan: norm_(r.JABATAN).toUpperCase()
+    }))
+  };
 }
 
 /* ================= DATA FOR USER ================= */
@@ -181,7 +299,8 @@ function me_(user) {
   const clean = e => { const o = Object.assign({}, e); if (role !== 'ADMIN') delete o.emel_penilai; return o; };
   return {
     ok: true,
-    user: { emel: user.emel, nama: user.nama, jabatan: user.jabatan, unit: user.unit, peranan: role, mustChange: !user.hash || user.mesti_tukar },
+    user: { emel: user.emel, nama: user.nama, jabatan: user.jabatan, unit: user.unit, peranan: role, mustChange: !!user.mustChange, dalamStaf: user.dalamStaf !== false },
+    mode: examMode_() ? 'exam' : 'local',
     cfg: cfg,
     staf: staf.map(s => ({ nama: s.nama, jabatan: s.jabatan, unit: s.unit })),
     subj: subj,
@@ -290,7 +409,8 @@ function saveStaf_(admin, rows) {
       byEmel[String(vals[r][h.indexOf('emel')]).toLowerCase()] = r;
       byNama[norm_(vals[r][h.indexOf('nama')]).toUpperCase()] = r;
     }
-    const editable = ['emel', 'nama', 'jabatan', 'no_gaji', 'peranan', 'subjek', 'nama_lain', 'aktif', 'unit'];
+    // Mod sistem exam: peranan & kata laluan datang dari Sistem Peperiksaan, jadi no_gaji/peranan tidak diubah di sini
+    const editable = ['emel', 'nama', 'jabatan', 'subjek', 'nama_lain', 'aktif', 'unit'].concat(examMode_() ? [] : ['no_gaji', 'peranan']);
     const out = vals.slice();
     const delIdx = {};
     (rows || []).forEach(x => {
@@ -318,7 +438,7 @@ function saveStaf_(admin, rows) {
     sh.clearContents();
     sh.getRange(1, 1, finalRows.length, h.length).setValues(finalRows);
     log_(admin.emel, 'kemas kini staf', String((rows || []).length));
-    return { ok: true, staf: readStaf_().map(s => strip_(s)) };
+    return listStaf_();
   });
 }
 
