@@ -29,10 +29,10 @@ Kolum lain boleh dibiarkan kosong. Staf lain lebih mudah ditambah dari halaman A
 3. Tekan **Deploy**, kemudian salin **Web app URL** (berakhir dengan `/exec`).
 
 ## 4. Sambungkan laman GitHub
-1. Di repo `kmb-digital/ce1-2027`, buka fail **config.js** dan klik ✏️.
+1. Di repo `kmb-digital/ce1-2026`, buka fail **config.js** dan klik ✏️.
 2. Gantikan `PASTE_WEB_APP_URL_HERE` dengan URL `/exec` tadi, kemudian Commit.
 3. Pergi ke **Settings → Pages**, pilih *Deploy from a branch → main → / (root)*, kemudian Save.
-4. Laman akan tersedia di **https://kmb-digital.github.io/ce1-2027/**. Kongsi pautan ini dengan guru.
+4. Laman akan tersedia di **https://kmb-digital.github.io/ce1-2026/**. Kongsi pautan ini dengan guru.
    Guru juga boleh "Add to Home Screen" di telefon, dan sistem akan dibuka seperti aplikasi.
 
 ## 5. Mula guna (sebagai admin)

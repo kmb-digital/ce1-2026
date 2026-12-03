@@ -3,7 +3,7 @@
 Sistem dalam talian untuk borang penilaian pensyarah (CE) beserta analisa individu dan analisa jabatan.
 Dibangunkan oleh **Unit Digitalisasi KMB**.
 
-🔗 **https://kmb-digital.github.io/ce1-2027/**
+🔗 **https://kmb-digital.github.io/ce1-2026/**
 
 ## Fungsi
 - **Guru:** isi borang penilaian (30 kriteria + ulasan), lihat dan muat turun laporan sendiri dalam PDF.
