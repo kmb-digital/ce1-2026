@@ -569,7 +569,7 @@ function renderSaya(){
   if(!mine.length){el.innerHTML=`<div class="card emptyCard"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg><h3>Belum ada penilaian untuk anda</h3><p class="note">Tiada rekod penilaian bagi ${esc(ME.nama)} untuk ${esc(SEL)}. Laporan akan muncul di sini sebaik sahaja penilai menghantar borang.</p></div>`;return}
   const m=avg(mine.map(e=>e.min));
   if(cur.mine==null||cur.mine>=mine.length)cur.mine=0;
-  el.innerHTML=`<div class="kpis"><div class="kpi hero"><span>Min skor anda · ${esc(SEL)}</span><b>${f2(m)}</b><small>${esc(interp(m))}</small></div><div class="kpi"><span>Bilangan penilaian</span><b>${mine.length}</b><small>${mine.length>=2?"lengkap 2 penilai":"menunggu penilai kedua"}</small></div></div>
+  el.innerHTML=`<div class="kpis"><div class="kpi hero"><span>Min skor anda · ${esc(SEL)}</span><b>${f2(m)}</b><small>${esc(interp(m))}</small></div><div class="kpi"><span>Bilangan penilaian</span><b>${mine.length}</b><small>penilai</small></div></div>
   <div class="bar2"><div class="ptabs" style="margin:0">${mine.map((e,i)=>`<button data-m="${i}" aria-pressed="${i===cur.mine}">Penilai ${e.p}</button>`).join("")}</div><button class="red" id="myPdf">Muat turun PDF</button></div>
   <div class="paper">${indHTML(mine[cur.mine])}</div>`;
   el.querySelector(".ptabs").onclick=e=>{const b=e.target.closest("button[data-m]");if(b){cur.mine=+b.dataset.m;renderSaya()}};
@@ -699,7 +699,7 @@ function statusRows(){
   lect().forEach(l=>{if(!map[l.nama]){if(!isAdmin())return;map[l.nama]={nama:l.nama,jab:l.jab,unit:"",evs:[],luar:true}}map[l.nama].evs=l.evs});
   return Object.values(map).map(r=>(r.n=r.evs.length,r.st=r.n>=2?"lengkap":r.n===1?"satu":"belum",r)).sort((a,b)=>a.jab.localeCompare(b.jab)||a.nama.localeCompare(b.nama));
 }
-const ST={belum:["Belum dinilai","p0"],satu:["1 Penilai","p1"],lengkap:["2 Penilai","p2"]};
+const ST={belum:["Belum dinilai","p0"],satu:["1 Penilai","p2"],lengkap:["2 Penilai","p2"]};
 function renderStatus(){
   const all=statusRows();
   const rows=all.filter(r=>(!stF.jab||r.jab===stF.jab)&&(!stF.unit||r.unit===stF.unit)&&(!stF.st||r.st===stF.st)&&(!stF.q||r.nama.includes(stF.q)));
@@ -707,10 +707,10 @@ function renderStatus(){
   const jl=[...new Set(all.map(r=>r.jab))].filter(Boolean).sort(),ul=[...new Set(all.filter(r=>!stF.jab||r.jab===stF.jab).map(r=>r.unit))].filter(Boolean).sort();
   $("#v-status").innerHTML=`
   <div class="kpis">
-    <div class="kpi hero"><span>Pensyarah · ${esc(scopeTxt())}</span><b>${all.length}</b><small>${esc(SEL)}</small></div>
-    <div class="kpi"><span>2 Penilai</span><b style="color:var(--ok)">${c("lengkap")}</b><small>${all.length?Math.round(c("lengkap")/all.length*100):0}% siap</small></div>
-    <div class="kpi"><span>1 Penilai</span><b style="color:var(--amberInk)">${c("satu")}</b><small>perlu penilai kedua</small></div>
-    <div class="kpi"><span>Belum dinilai</span><b style="color:var(--terra)">${c("belum")}</b><small>tiada penilaian lagi</small></div>
+    <div class="kpi hero"><span>Sudah dinilai · ${esc(scopeTxt())}</span><b>${all.length-c("belum")} <small style="display:inline;font-size:16px;color:#AFC0DD">/ ${all.length} pensyarah</small></b><small>${all.length?Math.round((all.length-c("belum"))/all.length*100):0}% · ${esc(SEL)}</small></div>
+    <div class="kpi"><span>2 Penilai</span><b>${c("lengkap")}</b><small>pensyarah</small></div>
+    <div class="kpi"><span>1 Penilai</span><b>${c("satu")}</b><small>pensyarah</small></div>
+    <div class="kpi"><span>Belum dinilai</span><b style="color:var(--terra)">${c("belum")}</b><small>pensyarah</small></div>
   </div>
   <div class="card">
     <div class="bar2" style="justify-content:space-between">
@@ -719,7 +719,7 @@ function renderStatus(){
         ${jl.length>1?`<label>Jabatan<select id="stJab"><option value="">Semua</option>${jl.map(j=>`<option ${j===stF.jab?"selected":""}>${esc(j)}</option>`).join("")}</select></label>`:""}
         ${ul.length?`<label>Unit<select id="stUnit"><option value="">Semua</option>${ul.map(u=>`<option ${u===stF.unit?"selected":""}>${esc(u)}</option>`).join("")}</select></label>`:""}
         <label>Cari<input id="stQ" value="${esc(stF.q)}" placeholder="Nama"></label>
-        <button id="stCopy">Salin senarai belum lengkap</button>
+        <button id="stCopy">Salin senarai belum dinilai</button>
         <button class="pri" id="stXls">Excel</button>
       </div>
     </div>
@@ -732,9 +732,9 @@ function renderStatus(){
 $("#v-status").addEventListener("click",async e=>{
   const f=e.target.closest("button[data-st]");if(f){stF.st=f.dataset.st;renderStatus();return}
   if(e.target.closest("#stCopy")){
-    const rows=statusRows().filter(r=>r.st!=="lengkap"&&(!stF.jab||r.jab===stF.jab)&&(!stF.unit||r.unit===stF.unit));
+    const rows=statusRows().filter(r=>r.st==="belum"&&(!stF.jab||r.jab===stF.jab)&&(!stF.unit||r.unit===stF.unit));
     const blk=(k,t)=>{const L=rows.filter(r=>r.st===k);return L.length?`*${t} (${L.length})*\n`+L.map((r,i)=>`${i+1}. ${r.nama}${stF.jab?"":" – "+r.jab}`).join("\n"):""};
-    const txt=[`*Status Penilaian Pensyarah ${SEL}*`+(stF.jab?` · ${stF.jab}`:"")+(stF.unit?` · ${stF.unit}`:""),blk("belum","Belum dinilai"),blk("satu","1 Penilai")].filter(Boolean).join("\n\n");
+    const txt=[`*Status Penilaian Pensyarah ${SEL}*`+(stF.jab?` · ${stF.jab}`:"")+(stF.unit?` · ${stF.unit}`:""),blk("belum","Belum dinilai"),""].filter(Boolean).join("\n\n");
     try{await navigator.clipboard.writeText(txt);toast("Senarai disalin — tampal di WhatsApp")}
     catch(err){const t=document.createElement("textarea");t.value=txt;document.body.appendChild(t);t.select();try{document.execCommand("copy");toast("Senarai disalin")}catch(x){toast("Tidak dapat menyalin")}t.remove()}
     return}
@@ -763,15 +763,15 @@ function renderSum(){
   <div class="kpis">
     <div class="kpi hero"><span>Min skor keseluruhan</span><b>${f2(all)}</b><small>${esc(interp(all))}</small></div>
     <div class="kpi"><span>Penilaian diterima</span><b>${E.length}</b><small>${esc(SEL)}</small></div>
-    <div class="kpi"><span>Pensyarah dinilai</span><b>${L.length}</b><small>${two} lengkap 2 penilai</small></div>
-    <div class="kpi"><span>Belum lengkap</span><b style="color:var(--terra)">${one.length+none.length}</b><small>${one.length} ada 1 · ${none.length} belum langsung</small></div>
+    <div class="kpi"><span>Pensyarah dinilai</span><b>${L.length}</b><small>${two} dengan 2 penilai</small></div>
+    <div class="kpi"><span>Belum dinilai</span><b style="color:var(--terra)">${none.length}</b><small>pensyarah</small></div>
   </div>
   <div class="grid2">
     <div class="card"><h3>Purata mengikut aspek</h3>${ASPEK.map((a,i)=>`<div class="bar"><span>${esc(a[0])}</span><i style="--w:${((aspAll[i]||0)/5*100).toFixed(1)}%"></i><em>${f2(aspAll[i])}</em></div>`).join("")}<p class="note">Skala 1–5. Bar penuh = 5.00.</p></div>
     <div class="card"><h3>Mengikut jabatan</h3><div class="scroll"><table class="tbl"><thead><tr><th>Jabatan</th><th class="num">Pensyarah</th><th class="num">Lengkap</th><th class="num">Penilaian</th><th class="num">Min</th></tr></thead><tbody>
       ${jrows.map(r=>`<tr><td>${esc(r.j)}</td><td class="num">${r.l}</td><td class="num">${r.two}/${r.l}</td><td class="num">${r.n}</td><td class="num"><b>${f2(r.m)}</b></td></tr>`).join("")}</tbody></table></div></div>
     <div class="card"><h3>5 kriteria skor terendah</h3><table class="tbl"><tbody>${itm.map(x=>`<tr><td class="num">${x.i+1}</td><td>${esc(x.t)}</td><td class="num"><b>${f2(x.m)}</b></td></tr>`).join("")}</tbody></table></div>
-    <div class="card"><h3>Belum lengkap 2 penilaian</h3>${one.length+none.length?`<table class="tbl"><tbody>${none.map(s=>`<tr><td>${esc(s.nama)}<br><small style="color:var(--mute)">${esc(s.jabatan)}</small></td><td class="num"><span class="pill p0">belum dinilai</span></td></tr>`).join("")}${one.map(l=>`<tr><td>${esc(l.nama)}<br><small style="color:var(--mute)">${esc(l.jab)}</small></td><td class="num"><span class="pill p1">1 penilai</span></td></tr>`).join("")}</tbody></table>`:`<p class="empty">Semua pensyarah sudah ada 2 penilaian.</p>`}</div>
+    <div class="card"><h3>Belum dinilai</h3>${none.length?`<table class="tbl"><tbody>${none.map(s=>`<tr><td>${esc(s.nama)}<br><small style="color:var(--mute)">${esc(s.jabatan)}</small></td><td class="num"><span class="pill p0">belum dinilai</span></td></tr>`).join("")}</tbody></table>`:`<p class="empty">Semua pensyarah sudah dinilai sekurang-kurangnya sekali.</p>`}</div>
   </div>`:`<div class="card"><p class="empty">Tiada penilaian untuk ${esc(SEL)}.</p></div>`;
 }
 function infoRows(pairs){return `<table class="info">${pairs.map(p=>`<tr><td>${esc(p[0])}</td><td>${esc(p[1])}</td></tr>`).join("")}</table>`}
