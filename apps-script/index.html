@@ -165,6 +165,13 @@ table{border-collapse:collapse;width:100%}
 .reqCard{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px;background:#fff}
 .reqCard .meta{color:var(--mute);font-size:13px}.reqCard blockquote{margin:8px 0;padding:8px 12px;background:var(--soft);border-radius:8px;font-size:14px}
 .reqForm{display:flex;flex-direction:column;gap:8px;padding:10px 0}
+.aspH small{display:flex;gap:2px;align-items:center}.aspS{color:#fff;font-weight:800}
+.liveMin{margin-left:6px;padding:3px 10px;border-radius:99px;background:var(--navy);color:#fff;font-weight:800;white-space:nowrap}
+.modal{position:fixed;inset:0;z-index:20;background:rgba(10,20,45,.5);display:grid;place-items:center;padding:16px}
+.mBox{width:100%;max-width:460px;background:#fff;border-radius:18px;padding:22px;box-shadow:var(--shadowLg);max-height:90vh;overflow:auto}
+.mBox h3{font-size:20px;margin-bottom:6px}.mBox .tbl td{padding:7px 4px}
+.mTotal{margin-top:12px;background:linear-gradient(150deg,#12285A,#0C1B3D);color:#fff;border-radius:14px;padding:14px 16px;display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center}
+.mTotal span{font-size:13px;color:#AFC0DD;font-weight:700}.mTotal b{font-size:30px;font-weight:800;grid-row:span 2}.mTotal b small{font-size:14px;color:#AFC0DD}.mTotal em{font-style:normal;font-weight:700;color:#7fe0b8}
 /* borang */
 .locked{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px dashed var(--line2);border-radius:10px;background:var(--soft);color:var(--ink);font-weight:700;font-size:15px;min-height:46px}
 .locked svg{color:var(--mute);flex:none}
@@ -588,7 +595,7 @@ function renderNilai(){
     <div class="fld">Nama penilai<div class="locked" title="Dikunci kepada akaun yang log masuk"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>${esc(ME.nama)}</span></div></div>
     <label class="fld">Jawatan anda (penilai)<select id="nJaw"><option value="">— pilih —</option>${JAWATAN.map(j=>`<option>${esc(j)}</option>`).join("")}</select></label>
   </div><p class="note">Nama penilai dikunci kepada akaun anda dan anda tidak boleh menilai diri sendiri. Skala 1 (paling rendah) hingga 5 (paling tinggi).</p></div>
-  ${ASPEK.map(a=>`<div class="aspH"><span>${esc(a[0])}</span><small>Kriteria ${a[1]+1}–${a[2]}</small></div><div class="items">${ITEMS.slice(a[1],a[2]).map((t,k)=>{const i=a[1]+k;return `<div class="it" id="it${i}"><span>${i+1}</span><span>${esc(t)}</span><div class="rate" role="radiogroup" aria-label="Kriteria ${i+1}">${[1,2,3,4,5].map(v=>`<label><input type="radio" name="s${i}" value="${v}"><span>${v}</span></label>`).join("")}</div></div>`}).join("")}</div>`).join("")}
+  ${ASPEK.map(a=>`<div class="aspH"><span>${esc(a[0])}</span><small><span>Kriteria ${a[1]+1}–${a[2]}</span><b class="aspS" data-a="${ASPEK.indexOf(a)}"></b></small></div><div class="items">${ITEMS.slice(a[1],a[2]).map((t,k)=>{const i=a[1]+k;return `<div class="it" id="it${i}"><span>${i+1}</span><span>${esc(t)}</span><div class="rate" role="radiogroup" aria-label="Kriteria ${i+1}">${[1,2,3,4,5].map(v=>`<label><input type="radio" name="s${i}" value="${v}"><span>${v}</span></label>`).join("")}</div></div>`}).join("")}</div>`).join("")}
   <div class="card" style="margin-top:18px"><label class="fld">Amalan terbaik di dalam kelas / pengajaran<textarea id="nAm" rows="3"></textarea></label><label class="fld" style="margin:0">Aspek yang memerlukan penambahbaikan<textarea id="nPb" rows="3"></textarea></label></div>
   <div class="sticky"><button class="red" id="nGo">${ED?"Simpan perubahan":"Hantar penilaian"}</button><span class="prog" id="nProg"></span><button type="button" id="nReset">${ED?"Batal edit":"Kosongkan borang"}</button></div>
   </form>`;
@@ -613,6 +620,7 @@ function renderNilai(){
     const miss=d.sk.map((v,i)=>v?null:i).filter(i=>i!=null);
     if(!d.pensyarah||!d.subjek||!d.kelas||!d.jawatan){toast("Sila pilih pensyarah, subjek, kelas dan jawatan anda.");$("#nJab").scrollIntoView({block:"center"});return}
     if(miss.length){miss.forEach(i=>$("#it"+i).classList.add("miss"));$("#it"+miss[0]).scrollIntoView({block:"center"});toast(`${miss.length} kriteria belum diisi`);return}
+    if(!(await confirmBox(d,ED)))return;
     busyOn(true);
     try{const r=await api("submitEval",ED?{data:d,editId:ED.id}:{data:d});if(!r.ok){toast(r.error);return}
       if(ED){EDIT=null;toast("Perubahan disimpan");await boot();goTab("buat");window.scrollTo(0,0);return}
@@ -625,7 +633,21 @@ function renderNilai(){
 }
 function collect(){const f=$("#nf");return{pensyarah:$("#nNama").value,subjek:$("#nSub").value,kelas:up($("#nKelas").value),jawatan:$("#nJaw").value,amalan:$("#nAm").value,pb:$("#nPb").value,
   sk:ITEMS.map((_,i)=>{const r=f.querySelector(`input[name=s${i}]:checked`);return r?+r.value:null})}}
-function prog(){const n=collect().sk.filter(Boolean).length;$("#nProg").innerHTML=`<i style="--w:${(n/30*100).toFixed(0)}%"></i>${n}/30 kriteria`}
+function liveScore(sk){const asp=ASPEK.map(a=>avg(sk.slice(a[1],a[2]).filter(Boolean)));return{asp,min:avg(asp)}}
+function prog(){const sk=collect().sk,n=sk.filter(Boolean).length,L=liveScore(sk);
+  $$("#nf .aspS").forEach(b=>{const x=L.asp[+b.dataset.a];b.textContent=x==null?"":" · "+f2(x)});
+  $("#nProg").innerHTML=`<i style="--w:${(n/30*100).toFixed(0)}%"></i><span>${n}/30</span><span class="liveMin" title="Min skor keseluruhan (purata 7 aspek)">${L.min==null?"Min –":"Min "+f2(L.min)+" / 5.00"}</span>`}
+function confirmBox(d,ED){return new Promise(res=>{
+  const L=liveScore(d.sk);const m=document.createElement("div");m.className="modal";
+  m.innerHTML=`<div class="mBox" role="dialog" aria-modal="true" aria-label="Semak sebelum hantar"><h3>Semak sebelum ${ED?"simpan":"hantar"}</h3>
+   <p class="note" style="margin:0 0 10px"><b>${esc(d.pensyarah)}</b> · ${esc(d.subjek)} · ${esc(d.kelas)}</p>
+   <table class="tbl">${ASPEK.map((a,i)=>`<tr><td>${esc(a[0])}</td><td class="num"><b>${f2(L.asp[i])}</b></td></tr>`).join("")}</table>
+   <div class="mTotal"><span>Min Skor Keseluruhan</span><b>${f2(L.min)} <small>/ 5.00</small></b><em>${esc(interp(L.min))}</em></div>
+   <div class="bar2" style="margin:14px 0 0;justify-content:flex-end"><button type="button" data-x="0">Semak semula</button><button type="button" class="red" data-x="1">${ED?"Sahkan & simpan":"Sahkan & hantar"}</button></div></div>`;
+  document.body.appendChild(m);m.querySelector('[data-x="1"]').focus();
+  const done=v=>{m.remove();document.removeEventListener("keydown",k);res(v)};const k=e=>{if(e.key==="Escape")done(false)};document.addEventListener("keydown",k);
+  m.onclick=e=>{const b=e.target.closest("[data-x]");if(b)done(b.dataset.x==="1");else if(e.target===m)done(false)};
+})}
 function saveDraft(){const d=collect();draft={jab:$("#nJab").value,nama:d.pensyarah,sub:d.subjek,kelas:$("#nKelas").value,jaw:d.jawatan,am:d.amalan,pb:d.pb,sk:d.sk};store.set("ppDraft",draft);prog()}
 
 /* ======== PENILAIAN SAYA BUAT ======== */
