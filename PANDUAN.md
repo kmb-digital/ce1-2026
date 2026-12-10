@@ -81,3 +81,14 @@ Nota:
 - Jika `superadmin_emel` kosong dan tiada staf berperanan SUPERADMIN, Admin bertindak sebagai Super Admin, sama seperti versi lama.
 - **Permohonan edit**: penilai tidak lagi boleh memadam penilaian sendiri. Dalam *Penilaian Saya Buat*, penilai tekan **Mohon edit** dan nyatakan sebab. Super Admin menerima emel dan notis dalam menu **Permohonan Edit**, kemudian meluluskan atau menolak. Bila diluluskan, penilai tekan **Edit sekarang** dan boleh menyimpan perubahan sekali sahaja. Permohonan direkod dalam tab **PERMOHONAN**.
 - Emel dihantar melalui Gmail akaun pemilik skrip. Kali pertama, Apps Script akan meminta kebenaran Gmail: jalankan `setup()` dan benarkan. Emel mungkin masuk ke folder Junk dalam Outlook MARA.
+
+## Data ikut tahun (arkib)
+- Tahun setiap penilaian diambil daripada sesinya (cth. `JUN-DIS 2026` → 2026). Data lama tidak dipindah.
+- Hanya **tahun semasa** (tahun sesi aktif dalam Tetapan) boleh diisi, diedit, diimport atau dipadam. Tahun lain ialah **arkib, baca sahaja**: semakan ini dibuat di server, bukan di skrin sahaja.
+- Semua pengguna boleh tukar tahun di bahagian atas (cth. `2027 · semasa` / `2026 · arkib`) untuk melihat dan memuat turun laporan tahun lepas, ikut peranan masing-masing.
+- **Mula tahun baharu** (Super Admin): Pentadbiran → Tahun penilaian → *Mula tahun baharu*. Isi sesi pertama (cth. `JUN-DIS 2027`) dan taip tahun untuk sahkan. Sistem akan:
+  1. simpan salinan penuh Google Sheet ke folder Drive sistem (sandaran);
+  2. simpan salinan senarai staf tahun lama dalam tab `STAF_ARKIB` (tanpa nombor gaji/kata laluan);
+  3. tutup permohonan edit yang belum selesai;
+  4. tukar sesi aktif ke tahun baharu dan buka borang.
+- Sesi aktif dalam *Tetapan borang* hanya boleh ditukar dalam tahun yang sama. Untuk tukar tahun, mesti guna *Mula tahun baharu*.

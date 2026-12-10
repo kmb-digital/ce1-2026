@@ -40,7 +40,9 @@ const COLS = {
     .concat(['amalan', 'penambahbaikan', 'penilai', 'jawatan_penilai', 'emel_penilai', 'ref', 'subjek', 'diedit']),
   TETAPAN: ['kunci', 'nilai'],
   PERMOHONAN: ['id', 'masa', 'eval_id', 'emel_penilai', 'penilai', 'pensyarah', 'kelas', 'sesi_ce', 'sebab', 'status', 'masa_keputusan', 'catatan', 'oleh'],
-  LOG: ['masa', 'emel', 'tindakan', 'butiran']
+  LOG: ['masa', 'emel', 'tindakan', 'butiran'],
+  // Salinan senarai staf bagi setiap tahun yang telah ditutup (tiada no_gaji / kata laluan)
+  STAF_ARKIB: ['tahun', 'emel', 'nama', 'jabatan', 'unit', 'subjek', 'nama_lain', 'masa_simpan']
 };
 
 /* ================= SETUP ================= */
@@ -112,6 +114,7 @@ function handle_(req) {
     case 'setCfg': return setCfg_(user, req.cfg);
     case 'setPeta': return setPeta_(user, req.peta);
     case 'decideReq': return decideReq_(user, req.id, req.lulus, req.catatan);
+    case 'mulaTahun': return mulaTahun_(user, req);
   }
   return { ok: false, error: 'Tindakan tidak dikenali.' };
 }
@@ -377,6 +380,7 @@ function me_(user) {
     staf: staf.map(s => ({ nama: s.nama, jabatan: s.jabatan, unit: s.unit })),
     subj: subj,
     evals: visible.map(clean),
+    arkib: arkibStaf_(),
     given: given.map(clean),
     reqs: role === 'SUPERADMIN' ? reqs : reqs.filter(r => r.emel_penilai === user.emel)
   };
@@ -391,6 +395,7 @@ function submitEval_(user, d, editId) {
     orig = readEvals_().find(e => e.id === String(editId) && e.emel_penilai === user.emel);
     req = readTable_('PERMOHONAN').find(r => String(r.eval_id) === String(editId) && String(r.emel_penilai).toLowerCase() === user.emel && r.status === 'LULUS');
     if (!orig || !req) return { ok: false, error: 'Tiada kelulusan edit untuk penilaian ini.' };
+    if (arkib_(orig.sesi, cfg)) return { ok: false, error: msgArkib_(orig.sesi) };
     d.pensyarah = orig.pensyarah;
   } else if (!cfg.buka) return { ok: false, error: 'Borang penilaian sedang ditutup.' };
   const staf = readStaf_().filter(s => s.aktif);
@@ -428,6 +433,7 @@ function requestEdit_(user, id, sebab) {
   if (sebab.length < 5) return { ok: false, error: 'Sila nyatakan sebab permohonan edit.' };
   const e = readEvals_().find(x => x.id === String(id) && x.emel_penilai === user.emel);
   if (!e) return { ok: false, error: 'Penilaian tidak dijumpai.' };
+  if (arkib_(e.sesi)) return { ok: false, error: msgArkib_(e.sesi) };
   if (e.sumber !== 'SISTEM') return { ok: false, error: 'Penilaian Microsoft Forms tidak boleh diedit dalam sistem. Hubungi Super Admin.' };
   const ada = readTable_('PERMOHONAN').find(r => String(r.eval_id) === e.id && (r.status === 'MENUNGGU' || r.status === 'LULUS'));
   if (ada) return { ok: false, error: ada.status === 'LULUS' ? 'Permohonan sudah diluluskan. Sila edit penilaian.' : 'Permohonan sedang menunggu keputusan.' };
@@ -444,6 +450,8 @@ function decideReq_(admin, id, lulus, catatan) {
   const r = readTable_('PERMOHONAN').find(x => String(x.id) === String(id));
   if (!r) return { ok: false, error: 'Permohonan tidak dijumpai.' };
   if (r.status !== 'MENUNGGU') return { ok: false, error: 'Permohonan ini sudah diputuskan.' };
+  const ev = readEvals_().find(x => x.id === String(r.eval_id));
+  if (lulus && ev && arkib_(ev.sesi)) return { ok: false, error: msgArkib_(ev.sesi) };
   const st = lulus ? 'LULUS' : 'DITOLAK';
   withLock_(() => patchRow_('PERMOHONAN', r.id, { status: st, masa_keputusan: new Date().toISOString(), catatan: String(catatan || '').slice(0, 500), oleh: admin.nama }));
   log_(admin.emel, 'keputusan permohonan ' + st, r.penilai + ' → ' + r.pensyarah);
@@ -475,9 +483,10 @@ function deleteEval_(user, id, isAdmin) {
     const sh = sheet_('PENILAIAN');
     const vals = sh.getDataRange().getValues();
     const h = vals[0];
-    const ci = h.indexOf('id'), ce = h.indexOf('emel_penilai'), cs = h.indexOf('sumber');
+    const ci = h.indexOf('id'), ce = h.indexOf('emel_penilai'), cs = h.indexOf('sumber'), cse = h.indexOf('sesi');
     for (let r = 1; r < vals.length; r++) {
       if (String(vals[r][ci]) === String(id)) {
+        if (arkib_(vals[r][cse])) return { ok: false, error: msgArkib_(vals[r][cse]) };
         if (!isAdmin) {
           if (String(vals[r][ce]).toLowerCase() !== user.emel || vals[r][cs] !== 'SISTEM') return { ok: false, error: 'Tiada kebenaran.' };
           if (!cfg_().buka) return { ok: false, error: 'Borang telah ditutup.' };
@@ -495,6 +504,8 @@ function deleteEval_(user, id, isAdmin) {
 function importRows_(user, req) {
   const sesi = norm_(req.sesi).toUpperCase(), ce = norm_(req.ce).toUpperCase();
   if (!sesi) return { ok: false, error: 'Sila isi sesi.' };
+  const thn = cfg_().tahun;
+  if (tahun_(sesi) !== thn) return { ok: false, error: 'Import hanya untuk tahun semasa (' + thn + '). Sesi mesti mengandungi tahun ' + thn + ', cth. JUN-DIS ' + thn + '.' };
   const rows = (req.rows || []).map(r => {
     const o = {
       id: Utilities.getUuid(), sesi: sesi, ce: ce, masa: r.masa || '', sumber: 'IMPORT',
@@ -579,6 +590,8 @@ function saveStaf_(admin, rows) {
 
 function setCfg_(admin, c) {
   const map = { sesi: norm_(c.sesi).toUpperCase(), ce: norm_(c.ce).toUpperCase(), borang_buka: c.buka ? 'YA' : 'TIDAK' };
+  const thn = cfg_().tahun;
+  if (tahun_(map.sesi) !== thn) return { ok: false, error: 'Sesi aktif mesti dalam tahun ' + thn + ' (cth. JUN-DIS ' + thn + '). Untuk ke tahun baharu, guna butang "Mula tahun baharu".' };
   if (c.jenis != null) map.jenis_ce = norm_(c.jenis) || 'Pencerapan';
   if (Array.isArray(c.skipJab)) map.jabatan_tidak_dinilai = c.skipJab.map(x => norm_(x).toUpperCase()).filter(Boolean).join(';');
   if (Array.isArray(c.subjekList)) {
@@ -702,7 +715,68 @@ function cfg_() {
   const list = String(o.senarai_subjek || '').split(/[;\n]/).map(x => norm_(x).toUpperCase()).filter(Boolean);
   // Jabatan yang tidak dinilai (contoh: PENGURUSAN) — tidak keluar dalam borang dan Status Penilaian
   const skip = String(o.jabatan_tidak_dinilai == null ? 'PENGURUSAN' : o.jabatan_tidak_dinilai).split(/[;,\n]/).map(x => norm_(x).toUpperCase()).filter(Boolean);
-  return { skipJab: skip, sesi: String(o.sesi || '').toUpperCase(), ce: String(o.ce || '').toUpperCase(), jenis: norm_(o.jenis_ce || 'Pencerapan'), buka: yes_(o.borang_buka), subjek: list.length ? list : SUBJEK_LALAI };
+  const sesi = String(o.sesi || '').toUpperCase();
+  return { tahun: tahun_(sesi) || String(new Date().getFullYear()), skipJab: skip, sesi: sesi, ce: String(o.ce || '').toUpperCase(), jenis: norm_(o.jenis_ce || 'Pencerapan'), buka: yes_(o.borang_buka), subjek: list.length ? list : SUBJEK_LALAI };
+}
+
+/* ================= TAHUN / ARKIB =================
+ * Tahun sesuatu rekod = tahun 4 digit dalam lajur sesi (cth. "JUN-DIS 2026" → 2026).
+ * Tahun semasa = tahun sesi aktif dalam TETAPAN. Rekod tahun lain dikunci (baca sahaja):
+ * tiada edit, permohonan edit, padam atau import. Data lama tidak dipindah atau dipadam. */
+function tahun_(sesi) { const m = String(sesi || '').match(/(19|20)\d{2}/g); return m ? m[m.length - 1] : ''; }
+function arkib_(sesi, cfg) { return tahun_(sesi) !== (cfg || cfg_()).tahun; }
+function msgArkib_(sesi) { return 'Penilaian tahun ' + (tahun_(sesi) || 'lama') + ' telah diarkibkan dan tidak boleh diubah.'; }
+
+function arkibStaf_() {
+  const o = {};
+  readTable_('STAF_ARKIB').forEach(r => {
+    const y = String(r.tahun).trim(); if (!y) return;
+    const a = o[y] = o[y] || { staf: [], subj: {} };
+    const nama = norm_(r.nama).toUpperCase(); if (!nama) return;
+    a.staf.push({ nama: nama, jabatan: jab_(r.jabatan), unit: norm_(r.unit).toUpperCase() });
+    if (r.subjek) a.subj[nama] = norm_(r.subjek).toUpperCase();
+  });
+  return o;
+}
+
+// Tutup tahun semasa dan buka tahun baharu (Super Admin sahaja)
+function mulaTahun_(admin, req) {
+  const cfg = cfg_();
+  const lama = cfg.tahun, baru = String(req.tahun || '').trim();
+  const sesi = norm_(req.sesi).toUpperCase();
+  if (!/^\d{4}$/.test(baru) || Number(baru) <= Number(lama)) return { ok: false, error: 'Tahun baharu mesti selepas ' + lama + '.' };
+  if (String(req.sahkan || '').trim() !== baru) return { ok: false, error: 'Taip ' + baru + ' untuk sahkan.' };
+  if (tahun_(sesi) !== baru) return { ok: false, error: 'Sesi mesti mengandungi tahun ' + baru + ', cth. JUN-DIS ' + baru + '.' };
+  // 1. Sandaran penuh Google Sheet sebelum apa-apa diubah
+  let backup = '';
+  try {
+    const stamp = Utilities.formatDate(new Date(), 'Asia/Kuala_Lumpur', 'yyyyMMdd_HHmm');
+    backup = DriveApp.getFileById(ss_().getId()).makeCopy('SANDARAN Penilaian Pensyarah ' + lama + ' (' + stamp + ')', folder_()).getUrl();
+  } catch (e) { return { ok: false, error: 'Sandaran Google Sheet gagal, tiada apa-apa diubah: ' + (e && e.message || e) }; }
+  return withLock_(() => {
+    // 2. Simpan salinan senarai staf tahun lama (ganti jika pernah disimpan)
+    const sh = sheet_('STAF_ARKIB');
+    const h = header_(sh, 'STAF_ARKIB');
+    const vals = sh.getDataRange().getValues();
+    const keep = vals.filter((r, i) => i === 0 || String(r[h.indexOf('tahun')]).trim() !== lama);
+    sh.clearContents();
+    sh.getRange(1, 1, keep.length, h.length).setValues(keep);
+    const now = new Date().toISOString();
+    append_('STAF_ARKIB', readStaf_().filter(s => s.aktif).map(s => ({ tahun: lama, emel: s.emel, nama: s.nama, jabatan: s.jabatan, unit: s.unit, subjek: s.subjek, nama_lain: s.nama_lain, masa_simpan: now })));
+    // 3. Tutup permohonan edit yang belum selesai
+    let tutup = 0;
+    readTable_('PERMOHONAN').filter(r => r.status === 'MENUNGGU' || r.status === 'LULUS').forEach(r => {
+      patchRow_('PERMOHONAN', r.id, { status: 'DITUTUP', masa_keputusan: now, catatan: 'Tahun ' + lama + ' ditutup', oleh: admin.nama }); tutup++;
+    });
+    // 4. Buka tahun baharu
+    const t = sheet_('TETAPAN');
+    const tv = t.getDataRange().getValues();
+    [['sesi', sesi], ['borang_buka', 'YA']].forEach(kv => { const r = tv.findIndex(v => v[0] === kv[0]); if (r < 0) tv.push(kv); else tv[r][1] = kv[1]; });
+    t.clearContents();
+    t.getRange(1, 1, tv.length, 2).setValues(tv);
+    log_(admin.emel, 'mula tahun baharu', lama + ' → ' + baru + ' · ' + sesi + ' · sandaran ' + backup);
+    return { ok: true, lama: lama, baru: baru, sandaran: backup, permohonanDitutup: tutup, cfg: cfg_() };
+  });
 }
 
 function folder_() {
